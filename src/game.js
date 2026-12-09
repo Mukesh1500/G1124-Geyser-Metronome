@@ -1016,6 +1016,191 @@
       });
     }
 
+    update(dt) {
+      this.time += dt;
+
+      // Keyboard shortcuts for state transitions
+      if (this.state === "TITLE") {
+        if (this.input.wasPressed("Space") || this.input.wasPressed("Enter")) {
+          if (this.sound) this.sound.ensureContext();
+          this.state = "PLAYING";
+          this.input.endFrame();
+          return;
+        }
+      } else if (this.state === "LOST") {
+        if (this.input.wasPressed("KeyR") || this.input.wasPressed("Enter") || this.input.wasPressed("Space")) {
+          this.restartLevel();
+          this.input.endFrame();
+          return;
+        }
+      } else if (this.state === "WON") {
+        if (this.input.wasPressed("KeyR")) {
+          this.restartLevel();
+          this.input.endFrame();
+          return;
+        }
+        if (this.input.wasPressed("Enter") || this.input.wasPressed("Space")) {
+          if (this.level.isFinal) {
+            this.loadLevel(0, "PLAYING");
+          } else {
+            this.advanceLevel();
+          }
+          this.input.endFrame();
+          return;
+        }
+      } else if (this.state === "ROADMAP") {
+        if (this.input.wasPressed("KeyR") || this.input.wasPressed("Enter")) {
+          this.restartLevel();
+          this.input.endFrame();
+          return;
+        }
+      } else if (this.state === "PLAYING") {
+        if (this.input.wasPressed("KeyR")) {
+          this.restartLevel();
+          this.input.endFrame();
+          return;
+        }
+      }
+
+      const consumedByButton = this._handlePointerAndButtons();
+      this._updateCursor();
+
+      // Always keep the scene alive smoothly on TITLE/WON/LOST, but only step player in PLAYING
+      this._updateVentsAndPlatforms(dt, !consumedByButton);
+      this._updateEruption(dt);
+      this._updateParticlesAndRings(dt);
+
+      if (this.state === "PLAYING") {
+        this.levelTime += dt;
+        this.targetChangeTimer = Math.max(0, this.targetChangeTimer - dt);
+
+        const result = GM.Physics.stepPlayer(
+          this.player,
+          dt,
+          this.input,
+          this.level,
+          this.platforms,
+          this.sound,
+          this.level.features && this.level.features.dashEnabled
+            ? this.batteries
+            : null
+        );
+        this._updateDashAndBatteries(dt);
+
+        // Track beginner coach milestones, sequential vent targets & active rig switches
+        for (const ledge of this.level.ledges) {
+          if (ledge.kind !== "safe" && ledge.stageIndex === undefined) continue;
+          const onThisSafeLedge =
+            this.player.grounded &&
+            !this.player.standingPlatform &&
+            this.player.x + this.player.w > ledge.x + 4 &&
+            this.player.x < ledge.x + ledge.w - 4 &&
+            Math.abs(this.player.y + this.player.h - ledge.y) <= 4;
+          if (!onThisSafeLedge) continue;
+
+          this.progress.reachedSafeLedge = true;
+          const v0 = this.vents[0];
+          if (v0 && v0.targets.length > 1 && v0.activeTargetIndex === 0) {
+            this._advanceVentTarget(v0);
+          }
+
+          const targetVentIdx =
+            ledge.stageIndex !== undefined ? ledge.stageIndex : 1;
+          if (
+            this.vents.length > targetVentIdx &&
+            this.activeVentIndex < targetVentIdx
+          ) {
+            this.activeVentIndex = targetVentIdx;
+            const vNext = this.vents[targetVentIdx];
+            vNext.targetShiftFlash = 1;
+            this.targetChangeBanner = `MOVE TO ${vNext.label} · TUNE TARGET ${vNext.targetCadence.toFixed(1)}s`;
+            this.targetChangeTimer = 3.2;
+            if (this.sound && typeof this.sound.playTone === "function") {
+              this.sound.playTone(440, 0.14, "triangle", 0.06, 587);
+            }
+            const knobNext = this._getVentWeightPos(vNext);
+            this.rings.push({
+              x: knobNext.x,
+              y: knobNext.y,
+              radius: 14,
+              maxRadius: 78,
+              alpha: 0.95,
+              color: "#ffd27a",
+            });
+          }
+        }
+        if (this.player.standingPlatform) {
+          this.progress.boardedPlatform = true;
+        }
+
+        // Check active eruption hazard collision
+        let hitEruption = false;
+        if (this.eruption && this.eruption.enabled && this.eruption.phase === "eruption") {
+          for (const z of this.eruption.zones) {
+            const hazardBox = {
+              x: z.x + 8,
+              y: z.y + 8,
+              w: z.w - 16,
+              h: z.h - 8,
+            };
+            if (GM.Physics.rectsOverlap(this.player, hazardBox)) {
+              hitEruption = true;
+              break;
+            }
+          }
+        }
+
+        if (result.reachedExit) {
+          this.state = "WON";
+          if (this.sound) this.sound.playWin();
+          for (let i = 0; i < 18; i++) {
+            const angle = (Math.PI * 2 * i) / 18;
+            this._spawnSteam(
+              this.level.exit.x + this.level.exit.w / 2,
+              this.level.exit.y - 36,
+              Math.cos(angle) * (45 + Math.random() * 55),
+              Math.sin(angle) * (45 + Math.random() * 55) - 20,
+              8 + Math.random() * 5,
+              0.9,
+              "rgba(255, 210, 122, 0.85)"
+            );
+          }
+        } else if (hitEruption || result.fellInBasin) {
+          this.state = "LOST";
+          const vent = this.vents[this.activeVentIndex] || this.vents[0];
+          if (hitEruption) {
+            this.lostTitle = "Caught in Eruption";
+            this.lostTip =
+              "Tip: Wait on the Safe Wait Ledge during Warning & Eruption, then cross on Recovery or Calm.";
+          } else if (vent && !vent.matched) {
+            this.lostTitle = "Fell Into the Basin";
+            const stageLabel =
+              vent.targets.length > 1
+                ? `Target ${vent.activeTargetIndex + 1} (${vent.targetCadence.toFixed(1)}s)`
+                : `${vent.targetCadence.toFixed(1)}s`;
+            this.lostTip = `Tip: Tune ${vent.label} to ${stageLabel} before crossing the platform.`;
+          } else {
+            this.lostTitle = "Fell Into the Basin";
+            this.lostTip =
+              "Tip: Wait at the ledge edge until the platform approaches and pauses, then jump onto it.";
+          }
+          if (this.sound) this.sound.playLose();
+          for (let i = 0; i < 12; i++) {
+            this._spawnSteam(
+              this.player.x + this.player.w / 2 + (Math.random() - 0.5) * 20,
+              this.level.world.basinY,
+              (Math.random() - 0.5) * 70,
+              -40 - Math.random() * 50,
+              10 + Math.random() * 6,
+              0.85,
+              "rgba(255, 232, 180, 0.8)"
+            );
+          }
+        }
+      }
+
+      this.input.endFrame();
+    }
   }
 
   GM.Game = Game;
