@@ -573,6 +573,348 @@
       }
     }
 
+    _drawVents(ctx, game) {
+      game.vents.forEach((vent, vIdx) => {
+        const vx = vent.x;
+        const baseY = vent.baseY;
+        const isMultiVent = game.vents.length > 1;
+        const isActiveRig = !isMultiVent || vIdx === game.activeVentIndex;
+        const knobY =
+          vent.trackTopY + (vent.trackBottomY - vent.trackTopY) * vent.weightPos;
+
+        ctx.save();
+        if (isMultiVent && !isActiveRig) {
+          ctx.globalAlpha = 0.72;
+        }
+
+        // Active rig label above chimney on multi-vent levels
+        if (isMultiVent) {
+          const rigLabel = isActiveRig
+            ? `${vent.label} · ACTIVE`
+            : vent.matched
+            ? `${vent.label} · OK ✓`
+            : vent.label;
+          ctx.fillStyle = isActiveRig
+            ? "rgba(16, 28, 42, 0.94)"
+            : "rgba(16, 28, 42, 0.78)";
+          roundRectPath(ctx, vx - 46, vent.trackTopY - 48, 92, 18, 6);
+          ctx.fill();
+          ctx.strokeStyle = isActiveRig
+            ? vent.matched
+              ? "#86c29d"
+              : "#ffd27a"
+            : "#687b75";
+          ctx.lineWidth = isActiveRig ? 1.6 : 1;
+          ctx.stroke();
+          ctx.fillStyle = isActiveRig
+            ? vent.matched
+              ? "#91c6a2"
+              : "#ffd27a"
+            : "#b7c9bd";
+          ctx.font = "700 9.5px Verdana, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(rigLabel, vx, vent.trackTopY - 36);
+          ctx.textAlign = "left";
+        }
+
+        // Vent pedestal housing
+        ctx.fillStyle = "#364c50";
+        ctx.strokeStyle = vent.matched
+          ? "#86c29d"
+          : isActiveRig
+          ? "#ffd27a"
+          : "#8f856b";
+        ctx.lineWidth = isActiveRig ? 2.8 : 2;
+        roundRectPath(ctx, vx - 24, baseY - 46, 48, 46, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // Steam chimney cap at top of track
+        ctx.fillStyle = "#63766c";
+        ctx.strokeStyle = "#d2be91";
+        ctx.lineWidth = 2;
+        roundRectPath(ctx, vx - 12, vent.trackTopY - 24, 24, 16, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Vertical brass pendulum track rail
+        ctx.strokeStyle = "#22333b";
+        ctx.lineWidth = 10;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(vx, vent.trackTopY);
+        ctx.lineTo(vx, vent.trackBottomY);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#91a8a3";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(vx, vent.trackTopY);
+        ctx.lineTo(vx, vent.trackBottomY);
+        ctx.stroke();
+
+        // Track tick marks
+        ctx.strokeStyle = "rgba(255, 241, 209, 0.35)";
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i <= 4; i++) {
+          const ty =
+            vent.trackTopY + ((vent.trackBottomY - vent.trackTopY) * i) / 4;
+          ctx.beginPath();
+          ctx.moveTo(vx - 11, ty);
+          ctx.lineTo(vx - 6, ty);
+          ctx.moveTo(vx + 6, ty);
+          ctx.lineTo(vx + 11, ty);
+          ctx.stroke();
+        }
+
+        // All target cadence notches & flags along track
+        const tolSpan =
+          (vent.tolerance / (vent.maxCadence - vent.minCadence)) *
+          (vent.trackBottomY - vent.trackTopY);
+        const multiTarget = vent.targets && vent.targets.length > 1;
+
+        (vent.targets || [vent.targetCadence]).forEach((tVal, tIdx) => {
+          const tNorm =
+            (tVal - vent.minCadence) / (vent.maxCadence - vent.minCadence);
+          const ty =
+            vent.trackTopY + (vent.trackBottomY - vent.trackTopY) * tNorm;
+          const isActive = tIdx === (vent.activeTargetIndex || 0);
+          const isDone = tIdx < (vent.activeTargetIndex || 0);
+
+          if (isActive) {
+            ctx.fillStyle = vent.matched
+              ? "rgba(134, 194, 157, 0.42)"
+              : "rgba(241, 198, 116, 0.28)";
+            roundRectPath(ctx, vx - 14, ty - tolSpan, 28, tolSpan * 2, 4);
+            ctx.fill();
+
+            if (vent.targetShiftFlash > 0) {
+              ctx.strokeStyle = `rgba(255, 210, 122, ${vent.targetShiftFlash})`;
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.arc(vx, ty, 20 + (1 - vent.targetShiftFlash) * 18, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          }
+
+          ctx.strokeStyle = isActive
+            ? vent.matched
+              ? "#86c29d"
+              : "#ffd27a"
+            : isDone
+            ? "rgba(134, 194, 157, 0.45)"
+            : "rgba(241, 198, 116, 0.45)";
+          ctx.lineWidth = isActive ? 2.5 : 1.5;
+          ctx.beginPath();
+          ctx.moveTo(vx - (isActive ? 18 : 13), ty);
+          ctx.lineTo(vx + (isActive ? 18 : 13), ty);
+          ctx.stroke();
+
+          // Target tag on the right of track
+          const tagW = multiTarget ? 72 : 62;
+          ctx.fillStyle = isActive ? "#101c2a" : "rgba(16, 28, 42, 0.72)";
+          roundRectPath(ctx, vx + 22, ty - 10, tagW, 20, 5);
+          ctx.fill();
+          ctx.strokeStyle = isActive
+            ? vent.matched
+              ? "#86c29d"
+              : "#ffd27a"
+            : isDone
+            ? "rgba(134, 194, 157, 0.45)"
+            : "rgba(241, 198, 116, 0.45)";
+          ctx.lineWidth = isActive ? 1.8 : 1;
+          ctx.stroke();
+
+          ctx.fillStyle = isActive
+            ? vent.matched
+              ? "#91c6a2"
+              : "#ffd27a"
+            : isDone
+            ? "rgba(145, 198, 162, 0.7)"
+            : "rgba(255, 210, 122, 0.7)";
+          ctx.font = isActive
+            ? "700 10px Verdana, sans-serif"
+            : "600 9.5px Verdana, sans-serif";
+          const tagLabel = multiTarget
+            ? isDone
+              ? `✓ ${tVal.toFixed(1)}s`
+              : `${tIdx + 1}: ${tVal.toFixed(1)}s`
+            : `${tVal.toFixed(1)}s`;
+          ctx.fillText(tagLabel, vx + 30, ty + 3.5);
+        });
+
+        // Draggable brass pendulum weight knob
+        const knobHighlight = vent.dragging || vent.hovered;
+        if (knobHighlight || vent.matchFlash > 0) {
+          ctx.beginPath();
+          ctx.arc(vx, knobY, 24 + vent.matchFlash * 8, 0, Math.PI * 2);
+          ctx.fillStyle = vent.matched
+            ? "rgba(134, 194, 157, 0.25)"
+            : "rgba(255, 210, 122, 0.24)";
+          ctx.fill();
+        }
+
+        ctx.fillStyle = vent.matched ? "#86c29d" : "#f1c674";
+        ctx.strokeStyle = knobHighlight ? "#ffffff" : "#fff1d1";
+        ctx.lineWidth = knobHighlight ? 2.5 : 2;
+        roundRectPath(ctx, vx - 20, knobY - 11, 40, 22, 9);
+        ctx.fill();
+        ctx.stroke();
+
+        // Grip grooves on weight
+        ctx.strokeStyle = "#2b393e";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(vx - 10, knobY - 3);
+        ctx.lineTo(vx + 10, knobY - 3);
+        ctx.moveTo(vx - 10, knobY + 3);
+        ctx.lineTo(vx + 10, knobY + 3);
+        ctx.stroke();
+
+        // Helpful "DRAG" callout beside knob while untuned
+        if (!vent.matched) {
+          ctx.fillStyle = "rgba(16, 28, 42, 0.92)";
+          roundRectPath(ctx, vx - 78, knobY - 11, 52, 22, 6);
+          ctx.fill();
+          ctx.strokeStyle = "#ffd27a";
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.fillStyle = "#fff1d1";
+          ctx.font = "700 10px Verdana, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("DRAG ↕", vx - 52, knobY + 3.5);
+          ctx.textAlign = "left";
+        }
+
+        // Metronome dial & swinging needle inside vent housing
+        const dialY = baseY - 23;
+        ctx.fillStyle = "#203037";
+        ctx.strokeStyle = vent.matched ? "#86c29d" : "#d2be91";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(vx, dialY, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Beat pulse ring on dial
+        if (vent.beatPulse > 0) {
+          ctx.strokeStyle = vent.matched
+            ? `rgba(134, 194, 157, ${vent.beatPulse * 0.8})`
+            : `rgba(255, 210, 122, ${vent.beatPulse * 0.7})`;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(vx, dialY, 16 + (1 - vent.beatPulse) * 14, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Oscillating needle
+        const needleLen = 11;
+        const nx = vx + Math.sin(vent.swingAngle) * needleLen;
+        const ny = dialY - Math.cos(vent.swingAngle) * needleLen;
+        ctx.strokeStyle = vent.matched ? "#91c6a2" : "#ffd27a";
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(vx, dialY + 4);
+        ctx.lineTo(nx, ny);
+        ctx.stroke();
+
+        // Pivot dot
+        ctx.fillStyle = "#fff1d1";
+        ctx.beginPath();
+        ctx.arc(vx, dialY + 4, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      });
+    }
+
+    _drawPlatforms(ctx, game) {
+      for (const plat of game.platforms) {
+        const vent =
+          game.vents.find((v) => v.id === plat.ventId) || game.vents[0];
+        const matched =
+          plat.targetStage !== undefined
+            ? Boolean(plat.stageMatched)
+            : Boolean(vent && vent.matched);
+        const locked = Boolean(plat.stageLocked);
+        const cleared = Boolean(plat.stageCleared);
+
+        // Soft glow when ready to board or disembark
+        if (plat.boardingReady || plat.exitReady) {
+          ctx.fillStyle = plat.boardingReady
+            ? "rgba(134, 194, 157, 0.25)"
+            : "rgba(255, 210, 122, 0.25)";
+          roundRectPath(ctx, plat.x - 6, plat.y - 6, plat.w + 12, plat.h + 12, 10);
+          ctx.fill();
+        }
+
+        // Platform body
+        ctx.fillStyle = matched
+          ? "#688477"
+          : locked
+          ? "#41545c"
+          : cleared
+          ? "#556f68"
+          : "#55686d";
+        ctx.strokeStyle = matched
+          ? "#bdd09b"
+          : locked
+          ? "#7c9498"
+          : cleared
+          ? "#8bb89b"
+          : "#e5a657";
+        ctx.lineWidth = 2.5;
+        roundRectPath(ctx, plat.x, plat.y, plat.w, plat.h, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Brass deck rivets / struts along top
+        ctx.strokeStyle = matched ? "#d1bf91" : locked ? "#768d8f" : "#c78e52";
+        ctx.lineWidth = 2;
+        for (let rx = plat.x + 16; rx < plat.x + plat.w - 10; rx += 22) {
+          ctx.beginPath();
+          ctx.moveTo(rx, plat.y + 3);
+          ctx.lineTo(rx, plat.y + plat.h - 3);
+          ctx.stroke();
+        }
+
+        // Status cue above platform
+        let badgeText = matched ? "STEADY" : "UNTUNED";
+        let badgeColor = matched ? "#91c6a2" : "#f0b85f";
+        if (locked && vent && vent.targets) {
+          const tVal = vent.targets[plat.targetStage];
+          badgeText = `STAGE 2: ${tVal.toFixed(1)}s`;
+          badgeColor = "#b7c9bd";
+        } else if (cleared) {
+          badgeText = "CLEARED";
+          badgeColor = "#8bb89b";
+        } else if (plat.boardingReady) {
+          badgeText = "BOARD NOW";
+          badgeColor = "#91c6a2";
+        } else if (plat.exitReady) {
+          badgeText = "EXIT →";
+          badgeColor = "#ffd27a";
+        } else if (plat.approaching) {
+          badgeText = "APPROACHING";
+          badgeColor = "#a8dcd0";
+        }
+
+        ctx.fillStyle = "rgba(16, 28, 42, 0.88)";
+        roundRectPath(ctx, plat.x + plat.w / 2 - 48, plat.y - 26, 96, 19, 6);
+        ctx.fill();
+        ctx.strokeStyle = badgeColor;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.fillStyle = badgeColor;
+        ctx.font = "700 10px Verdana, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(badgeText, plat.x + plat.w / 2, plat.y - 13);
+        ctx.textAlign = "left";
+      }
+    }
+
   }
 
   GM.Renderer = Renderer;
