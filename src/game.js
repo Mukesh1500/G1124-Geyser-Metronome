@@ -705,6 +705,317 @@
       }
     }
 
+    getCoachPrompt() {
+      const lvl = this.level;
+      const vent = this.vents[0];
+      const p = this.player;
+      const safeLedge = lvl.ledges.find((l) => l.kind === "safe");
+      const exitLedge = lvl.ledges.find((l) => l.kind === "exit");
+      const isMultiTarget = Boolean(vent && vent.targets.length > 1);
+
+      if (isMultiTarget) {
+        const stage = vent.activeTargetIndex;
+        const activePlat =
+          this.platforms.find((pl) => pl.targetStage === stage) ||
+          this.platforms[0];
+
+        if (exitLedge && p.x >= exitLedge.x - 16) {
+          return "7. Walk into the glowing Exit archway to complete Level 3!";
+        }
+        if (stage === 0) {
+          if (!vent.matched) {
+            return `1. Tune ${vent.label} to Target 1 (${vent.targetCadence.toFixed(1)}s) by dragging the weight or pressing ↑ / ↓.`;
+          }
+          if (p.standingPlatform && p.standingPlatform.targetStage === 0) {
+            return "3. Ride Crossing 1 and jump onto the Pause Ledge to retune.";
+          }
+          if (activePlat && activePlat.boardingReady) {
+            return "2. Crossing 1 docked at 1.4s—jump on now!";
+          }
+          return "2. Target 1 matched (1.4s)! Wait for Crossing 1 to pause, then jump on.";
+        }
+
+        // Stage 2 (on or past Pause Ledge)
+        if (!vent.matched) {
+          return `4. Target shifted to ${vent.targetCadence.toFixed(1)}s! Drag ${vent.label} down (or press ↓) to match it.`;
+        }
+        if (p.standingPlatform && p.standingPlatform.targetStage === 1) {
+          if (activePlat && activePlat.exitReady) {
+            return "6. Safe landing window! Jump off onto the Exit Ledge!";
+          }
+          return "6. Ride Crossing 2 across and jump onto the Exit Ledge!";
+        }
+        if (activePlat && activePlat.boardingReady) {
+          return "5. Crossing 2 docked at 3.0s—jump on now!";
+        }
+        return "5. Target 2 matched (3.0s)! Wait for Crossing 2 to pause, then board it.";
+      }
+
+      const plat = this.platforms[0];
+      if (this.vents.length >= 3) {
+        const idx = clamp(this.activeVentIndex, 0, this.vents.length - 1);
+        const activeVent = this.vents[idx];
+        const er = this.eruption;
+
+        if (exitLedge && p.x >= exitLedge.x - 16) {
+          return `7. Walk into the glowing Exit archway to complete Level ${lvl.id}!`;
+        }
+        if (idx === 0) {
+          if (!activeVent.matched) {
+            return `1. Tune ${activeVent.label} to ${activeVent.targetCadence.toFixed(1)}s (drag or ↑/↓) for Crossing 1.`;
+          }
+          return "2. Vent 01 matched! Ride Crossing 1 to Tuning 2 (Shift dash optional).";
+        }
+        if (idx === 1) {
+          if (!activeVent.matched) {
+            return `3. Tune ${activeVent.label} to ${activeVent.targetCadence.toFixed(1)}s (drag or ↑/↓) for Crossing 2.`;
+          }
+          return "4. Vent 02 matched! Ride Crossing 2 to Safe Wait 3.";
+        }
+        // Active vent is Vent 03 (idx === 2)
+        if (!activeVent.matched) {
+          return `5. Tune ${activeVent.label} to ${activeVent.targetCadence.toFixed(1)}s and check the eruption timer.`;
+        }
+        if (er && er.enabled && (er.phase === "warning" || er.phase === "eruption")) {
+          return `6. Wait on Safe Wait 3 (${er.remaining.toFixed(1)}s) until the eruption clears!`;
+        }
+        if (er && er.enabled) {
+          return `6. Safe window (${er.remaining.toFixed(1)}s)! Ride Crossing 3 onto Exit Ledge!`;
+        }
+        return "6. Vent 03 matched! Ride Crossing 3 across to Exit Ledge.";
+      }
+
+      if (this.vents.length > 1) {
+        const v1 = this.vents[0];
+        const v2 = this.vents[1];
+        const p1 = this.platforms.find((pl) => pl.ventId === v1.id) || this.platforms[0];
+        const p2 = this.platforms.find((pl) => pl.ventId === v2.id) || this.platforms[1];
+
+        if (exitLedge && p.x >= exitLedge.x - 16) {
+          return `6. Walk into the glowing Exit archway to complete Level ${lvl.id}!`;
+        }
+        if (this.eruption && this.eruption.enabled) {
+          const er = this.eruption;
+          const waitLedge = lvl.ledges.find((l) => l.kind === "wait");
+          const safeHub = lvl.ledges.find((l) => l.kind === "safe");
+          if (waitLedge && p.x >= waitLedge.x - 6) {
+            if (lvl.isFinal) {
+              if (er.phase === "warning") {
+                return `5. Fissure erupts in ${er.remaining.toFixed(1)}s! Wait here or Dash (Space + Shift) to Exit.`;
+              }
+              if (er.phase === "eruption") {
+                return `5. Fissure BLOCKED (${er.remaining.toFixed(1)}s)! Wait for Recovery or Dash over the plume!`;
+              }
+              if (er.phase === "recovery") {
+                return `5. Recovery (${er.remaining.toFixed(1)}s)! Cross Fissure Step or Dash (Shift) to Exit!`;
+              }
+              return `5. Fissure OPEN (${er.remaining.toFixed(1)}s)! Hop Fissure Step or Dash (Shift) to Exit!`;
+            }
+            if (er.phase === "warning") {
+              return `5. Lower route erupts in ${er.remaining.toFixed(1)}s! Use Upper Bypass or wait safely.`;
+            }
+            if (er.phase === "eruption") {
+              return `5. Lower route BLOCKED (${er.remaining.toFixed(1)}s)! Take Upper Bypass or wait for Recovery.`;
+            }
+            if (er.phase === "recovery") {
+              return `5. Lower route recovering (${er.remaining.toFixed(1)}s) — safe to cross below or take Upper Bypass!`;
+            }
+            return `5. Lower route OPEN (${er.remaining.toFixed(1)}s), or climb Upper Bypass to Exit Ledge!`;
+          }
+          if (this.activeVentIndex === 0) {
+            if (!v1.matched) {
+              return `1. Tune ${v1.label} to ${v1.targetCadence.toFixed(1)}s (drag weight or ↑ / ↓) for Crossing 1.`;
+            }
+            const hubName = safeHub ? safeHub.label : "Tuning Ledge";
+            if (p.standingPlatform && p.standingPlatform.id === p1.id) {
+              return `2. Ride Crossing 1 onto ${hubName} to set ${v2.label}.`;
+            }
+            return `2. ${v1.label} matched! Cross Crossing 1 to reach ${v2.label}.`;
+          }
+          if (!v2.matched) {
+            return `3. Tune ${v2.label} to ${v2.targetCadence.toFixed(1)}s (drag weight or ↑ / ↓) for Crossing 2.`;
+          }
+          if (p.standingPlatform && p.standingPlatform.id === p2.id) {
+            return "4. Ride Crossing 2 to Safe Wait before the final eruption.";
+          }
+          return `4. ${v2.label} matched! Cross Crossing 2 to Safe Wait and check Pressure.`;
+        }
+        if (exitLedge && p.x >= exitLedge.x - 16) {
+          return `5. Walk into the glowing Exit archway to complete Level ${lvl.id}!`;
+        }
+        if (this.activeVentIndex === 0) {
+          if (!v1.matched) {
+            return `1. Tune ${v1.label} to ${v1.targetCadence.toFixed(1)}s (drag weight or ↑ / ↓) for Crossing 1.`;
+          }
+          if (p.standingPlatform && p.standingPlatform.id === p1.id) {
+            return `2. Ride Crossing 1 onto the Safe Ledge, then tune ${v2.label}.`;
+          }
+          if (p1 && p1.boardingReady) {
+            return `2. Crossing 1 docked at ${v1.targetCadence.toFixed(1)}s—board now to reach ${v2.label}!`;
+          }
+          return `2. ${v1.label} matched! Wait for Crossing 1, cross, and move to ${v2.label}.`;
+        }
+
+        // Active vent is Vent 02
+        if (!v2.matched) {
+          return `3. Now at ${v2.label}! Tune it to ${v2.targetCadence.toFixed(1)}s (drag weight or ↑ / ↓) for Crossing 2.`;
+        }
+        if (p.standingPlatform && p.standingPlatform.id === p2.id) {
+          if (p2 && p2.exitReady) {
+            return "4. Safe landing window! Jump off onto the Exit Ledge!";
+          }
+          return "4. Ride Crossing 2 across and jump onto the Exit Ledge!";
+        }
+        if (p2 && p2.boardingReady) {
+          return `4. Crossing 2 docked at ${v2.targetCadence.toFixed(1)}s—board now!`;
+        }
+        return `4. ${v2.label} matched (${v2.targetCadence.toFixed(1)}s)! Wait for Crossing 2 to pause, then jump on.`;
+      }
+
+      if (lvl.features && lvl.features.dashEnabled) {
+        const totalEnergy = this.batteries.left + this.batteries.right;
+        const hasBranch = Array.isArray(lvl.routeHints) && lvl.routeHints.length > 0;
+        if (exitLedge && p.x >= exitLedge.x - 16) {
+          return `5. Walk into the glowing Exit archway to complete Level ${lvl.id}!`;
+        }
+        if (this.eruption && this.eruption.enabled) {
+          const er = this.eruption;
+          if (!vent.matched && p.x < 350) {
+            return `1. Tune ${vent.label} to ${vent.targetCadence.toFixed(1)}s and cross to the Safe Wait Ledge.`;
+          }
+          if (p.standingPlatform) {
+            return "2. Ride across to the Safe Wait Ledge and watch the Pressure Cycle.";
+          }
+          if (p.x < 390) {
+            return "2. Vent tuned! Board the platform to reach the Safe Wait Ledge.";
+          }
+          if (er.phase === "warning") {
+            return `3. WARNING (${er.remaining.toFixed(1)}s)! Stay on Safe Wait Ledge until the eruption passes.`;
+          }
+          if (er.phase === "eruption") {
+            return `3. ERUPTION ACTIVE (${er.remaining.toFixed(1)}s)! Wait safely here—fissure bridge is blocked.`;
+          }
+          if (er.phase === "recovery") {
+            return `4. RECOVERY (${er.remaining.toFixed(1)}s)! Steam is clearing—safe window to cross now!`;
+          }
+          return `4. CALM (${er.remaining.toFixed(1)}s)! Cross the Fissure Bridge onto the Exit Ledge!`;
+        }
+        if (hasBranch) {
+          if (p.onLedge && p.onLedge.kind === "step") {
+            return "4. Safe Route chosen—hop across the steps to Exit Ledge (battery saved!).";
+          }
+          if (p.onLedge && p.onLedge.recharge) {
+            if (totalEnergy < 1.95) {
+              return "3. Recharging at the Hub! Choose: fast Dash (Space + Shift) up top, or Safe Steps below.";
+            }
+            return "3. Route choice: Dash (Space + Shift) fast across top, or drop to Safe Steps (no dash).";
+          }
+          if (p.x >= 542) {
+            return "4. Continue to Exit Ledge via Dash Shortcut or Safe Steps!";
+          }
+          if (!vent.matched) {
+            return `1. Tune ${vent.label} to ${vent.targetCadence.toFixed(1)}s to cross to the Recharge Hub.`;
+          }
+          if (p.standingPlatform) {
+            return "2. Ride across to the Recharge Hub to choose your route.";
+          }
+          if (plat && plat.boardingReady) {
+            return "2. Platform docked—board now to reach the Recharge Hub!";
+          }
+          return "2. Vent tuned! Board the platform and cross to the Recharge Hub.";
+        }
+
+        if (p.onLedge && p.onLedge.recharge) {
+          if (totalEnergy < 1.95) {
+            return "3. Recharging on the Safe Ledge! Watch your Dash Batteries refill.";
+          }
+          return "4. Batteries full! Jump (Space) + press Shift mid-air to dash across (or use Safe Step).";
+        }
+        if (p.x >= 578) {
+          return "4. Jump onto Exit Ledge (press Shift mid-air to dash, or hop via Safe Step)!";
+        }
+        if (!vent.matched) {
+          return `1. Tune ${vent.label} to ${vent.targetCadence.toFixed(1)}s — you can also press Shift anytime to test Dash!`;
+        }
+        if (p.standingPlatform) {
+          return "2. Ride the platform onto the Recharge Ledge to recover Dash energy.";
+        }
+        if (plat && plat.boardingReady) {
+          return "2. Platform docked—jump on now and ride to the Recharge Ledge!";
+        }
+        return "2. Vent tuned! Board the platform and cross to the Recharge Ledge.";
+      }
+
+      if (safeLedge && !this.progress.reachedSafeLedge && p.x < safeLedge.x - 9) {
+        return "1. Move with A / D (or ← / →) and press Space to jump onto the safe ledge.";
+      }
+      if (vent && !vent.matched) {
+        const prefix = safeLedge ? "2." : "1.";
+        return `${prefix} Drag ${vent.label}'s brass weight until Current matches Target (${vent.targetCadence.toFixed(1)}s).`;
+      }
+      if (p.standingPlatform) {
+        const step = safeLedge ? "4." : "3.";
+        const targetName = exitLedge ? exitLedge.label.toLowerCase() : "exit ledge";
+        if (plat && plat.exitReady) {
+          return `${step} Safe landing window! Jump off onto the ${targetName}!`;
+        }
+        return `${step} Ride the steady rhythm across the gap, then jump onto the ${targetName}.`;
+      }
+      if (exitLedge && p.x >= exitLedge.x - 16) {
+        const step = safeLedge ? "5." : "4.";
+        return `${step} Walk into the glowing Exit archway to complete Level ${lvl.id}!`;
+      }
+      if (plat && plat.boardingReady) {
+        const step = safeLedge ? "3." : "2.";
+        return `${step} Platform docked—jump on now during the safe boarding window!`;
+      }
+      if (safeLedge) {
+        return "3. Vent tuned! Wait for the platform to pause near the edge, then jump on.";
+      }
+      return "2. Vent tuned! Observe the platform's rhythm and wait for it to pause at your ledge.";
+    }
+
+    _advanceVentTarget(vent) {
+      if (!vent || vent.activeTargetIndex >= vent.targets.length - 1) return;
+      const prevTarget = vent.targetCadence;
+      vent.activeTargetIndex += 1;
+      vent.targetCadence = vent.targets[vent.activeTargetIndex];
+      vent.matched =
+        Math.abs(vent.cadence - vent.targetCadence) <= vent.tolerance;
+      vent.targetShiftFlash = 1;
+      for (const plat of this.platforms) {
+        if (plat.ventId !== vent.id) continue;
+        plat.stageMatched = Boolean(
+          vent.matched &&
+            (plat.targetStage === undefined ||
+              plat.targetStage === vent.activeTargetIndex)
+        );
+        plat.stageCleared = Boolean(
+          plat.targetStage !== undefined &&
+            vent.activeTargetIndex > plat.targetStage
+        );
+        plat.stageLocked = Boolean(
+          plat.targetStage !== undefined &&
+            vent.activeTargetIndex < plat.targetStage
+        );
+      }
+      this.targetChangeBanner = `TARGET CHANGED: ${prevTarget.toFixed(1)}s → ${vent.targetCadence.toFixed(1)}s (STAGE ${vent.activeTargetIndex + 1}/${vent.targets.length})`;
+      this.targetChangeTimer = 3.6;
+
+      if (this.sound && typeof this.sound.playTone === "function") {
+        this.sound.playTone(440, 0.14, "triangle", 0.06, 587);
+      }
+      const knob = this._getVentWeightPos(vent);
+      this.rings.push({
+        x: knob.x,
+        y: knob.y,
+        radius: 14,
+        maxRadius: 82,
+        alpha: 0.95,
+        color: "#ffd27a",
+      });
+    }
+
   }
 
   GM.Game = Game;
