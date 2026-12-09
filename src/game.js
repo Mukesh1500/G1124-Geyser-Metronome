@@ -538,6 +538,173 @@
       }
     }
 
+    _updateParticlesAndRings(dt) {
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const pt = this.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.size += dt * 4;
+        pt.life -= dt;
+        if (pt.life <= 0) {
+          this.particles.splice(i, 1);
+        }
+      }
+
+      for (let i = this.rings.length - 1; i >= 0; i--) {
+        const ring = this.rings[i];
+        ring.radius += dt * 130;
+        ring.alpha = Math.max(0, 1 - ring.radius / ring.maxRadius);
+        if (ring.radius >= ring.maxRadius) {
+          this.rings.splice(i, 1);
+        }
+      }
+
+      for (let i = this.dashGhosts.length - 1; i >= 0; i--) {
+        const g = this.dashGhosts[i];
+        g.life -= dt;
+        if (g.life <= 0) {
+          this.dashGhosts.splice(i, 1);
+        }
+      }
+    }
+
+    _updateDashAndBatteries(dt) {
+      if (!this.level.features || !this.level.features.dashEnabled) {
+        this.dashState = "DISABLED";
+        this.isRecharging = false;
+        return;
+      }
+
+      const p = this.player;
+      const b = this.batteries;
+      const total = b.left + b.right;
+      this.isRecharging = false;
+
+      if (p.dashTimer > 0) {
+        this.dashGhosts.push({
+          x: p.x,
+          y: p.y,
+          w: p.w,
+          h: p.h,
+          facing: p.facing,
+          life: 0.16,
+          maxLife: 0.16,
+        });
+        if (Math.random() < 0.65) {
+          this._spawnSteam(
+            p.x + p.w / 2 - p.dashDir * 12,
+            p.y + p.h * 0.55 + (Math.random() - 0.5) * 14,
+            -p.dashDir * (40 + Math.random() * 40),
+            (Math.random() - 0.5) * 20,
+            4 + Math.random() * 3,
+            0.25,
+            "rgba(134, 194, 157, 0.8)"
+          );
+        }
+      } else if (p.grounded && p.onLedge && total < 2) {
+        const rate = p.onLedge.recharge ? 0.95 : 0.38;
+        let add = rate * dt;
+        if (b.left < 1) {
+          const fillLeft = Math.min(1 - b.left, add);
+          b.left += fillLeft;
+          add -= fillLeft;
+        }
+        if (add > 0 && b.right < 1) {
+          b.right = Math.min(1, b.right + add);
+        }
+        this.isRecharging = true;
+        if (p.onLedge.recharge && Math.random() < 0.28) {
+          this._spawnSteam(
+            p.x + Math.random() * p.w,
+            p.y + p.h - 2,
+            (Math.random() - 0.5) * 12,
+            -26 - Math.random() * 18,
+            3.5,
+            0.45,
+            "rgba(134, 194, 157, 0.72)"
+          );
+        }
+      }
+
+      const newTotal = b.left + b.right;
+      if (p.dashTimer > 0) {
+        this.dashState = "ACTIVE";
+      } else if (
+        newTotal >= GM.Physics.PHYSICS.dashCost &&
+        p.dashCooldown <= 0
+      ) {
+        this.dashState = "READY";
+      } else {
+        this.dashState = "RECHARGING";
+      }
+    }
+
+    _updateEruption(dt) {
+      const er = this.eruption;
+      if (!er || !er.enabled) return;
+
+      const order = ["calm", "warning", "eruption", "recovery"];
+      er.elapsed += dt;
+      while (er.elapsed >= er.duration) {
+        er.elapsed -= er.duration;
+        const nextIdx = (order.indexOf(er.phase) + 1) % order.length;
+        er.phase = order[nextIdx];
+        er.duration = er.phases[er.phase];
+
+        if (this.state === "PLAYING" && this.sound && typeof this.sound.playTone === "function") {
+          if (er.phase === "warning") {
+            this.sound.playTone(392, 0.12, "triangle", 0.05, 330);
+          } else if (er.phase === "eruption") {
+            this.sound.playTone(196, 0.22, "sawtooth", 0.045, 130);
+          } else if (er.phase === "recovery") {
+            this.sound.playTone(330, 0.12, "sine", 0.04, 440);
+          }
+        }
+      }
+      er.remaining = Math.max(0, er.duration - er.elapsed);
+
+      // Emit phase-appropriate steam particles from fissure zones
+      er.steamTimer += dt;
+      const interval =
+        er.phase === "eruption" ? 0.045 : er.phase === "warning" ? 0.14 : er.phase === "recovery" ? 0.2 : 0.45;
+      if (er.steamTimer >= interval) {
+        er.steamTimer = 0;
+        for (const z of er.zones) {
+          if (er.phase === "eruption") {
+            this._spawnSteam(
+              z.x + 12 + Math.random() * (z.w - 24),
+              z.baseY - 6,
+              (Math.random() - 0.5) * 28,
+              -150 - Math.random() * 90,
+              9 + Math.random() * 7,
+              0.75,
+              "rgba(246, 200, 128, 0.82)"
+            );
+          } else if (er.phase === "warning") {
+            this._spawnSteam(
+              z.x + 14 + Math.random() * (z.w - 28),
+              z.baseY - 4,
+              (Math.random() - 0.5) * 18,
+              -55 - Math.random() * 35,
+              5 + Math.random() * 4,
+              0.55,
+              "rgba(240, 184, 95, 0.72)"
+            );
+          } else if (er.phase === "recovery") {
+            this._spawnSteam(
+              z.x + 16 + Math.random() * (z.w - 32),
+              z.baseY - 4,
+              (Math.random() - 0.5) * 16,
+              -34 - Math.random() * 20,
+              6 + Math.random() * 4,
+              0.6,
+              "rgba(168, 220, 208, 0.52)"
+            );
+          }
+        }
+      }
+    }
+
   }
 
   GM.Game = Game;
