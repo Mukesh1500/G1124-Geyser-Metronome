@@ -1032,6 +1032,514 @@
       ctx.restore();
     }
 
+    _drawHUD(ctx, game) {
+      const lvl = game.level;
+      const vent = game.vents[0];
+
+      // Top-left title & level badge
+      ctx.fillStyle = "#fff1d1";
+      ctx.font = "700 18px Verdana, sans-serif";
+      ctx.fillText("GEYSER METRONOME", 24, 34);
+      ctx.fillStyle = "#b7c9bd";
+      ctx.font = "600 11px Verdana, sans-serif";
+      ctx.fillText(`LEVEL ${lvl.code} · ${lvl.title.toUpperCase()}`, 25, 52);
+
+      // Top-center adaptive coach prompt
+      if (game.state === "PLAYING") {
+        const prompt = game.getCoachPrompt();
+        ctx.font = "600 12px Verdana, sans-serif";
+        const textW = ctx.measureText(prompt).width;
+        const pillW = Math.min(540, Math.max(300, textW + 34));
+        const pillX = (this.width - pillW) / 2;
+
+        ctx.fillStyle = "rgba(16, 28, 42, 0.88)";
+        roundRectPath(ctx, pillX, 16, pillW, 34, 17);
+        ctx.fill();
+        ctx.strokeStyle = vent && vent.matched ? "#86c29d" : "#687b75";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = "#efe5cb";
+        ctx.textAlign = "center";
+        ctx.fillText(prompt, this.width / 2, 37);
+        ctx.textAlign = "left";
+
+        // Target change alert banner (e.g., Level 3 switching from 1.4s -> 3.0s)
+        if (game.targetChangeTimer > 0 && game.targetChangeBanner) {
+          const alpha = Math.min(1, game.targetChangeTimer * 1.4);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.font = "700 12px Verdana, sans-serif";
+          const bw = Math.max(320, ctx.measureText(game.targetChangeBanner).width + 36);
+          const bx = (this.width - bw) / 2;
+          ctx.fillStyle = "rgba(42, 31, 24, 0.94)";
+          roundRectPath(ctx, bx, 56, bw, 28, 10);
+          ctx.fill();
+          ctx.strokeStyle = "#ffd27a";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = "#ffd27a";
+          ctx.textAlign = "center";
+          ctx.fillText(game.targetChangeBanner, this.width / 2, 74);
+          ctx.textAlign = "left";
+          ctx.restore();
+        }
+      }
+
+      // Top-right HUD buttons: Sound & Restart
+      this._drawHudButton(
+        ctx,
+        game,
+        "sound",
+        742,
+        18,
+        88,
+        30,
+        game.sound && game.sound.muted ? "Sound: Off" : "Sound: On",
+        "#1b2d3c",
+        "#687b75"
+      );
+      this._drawHudButton(
+        ctx,
+        game,
+        "restart",
+        838,
+        18,
+        98,
+        30,
+        "Restart (R)",
+        "#1b2d3c",
+        "#b7a27a"
+      );
+
+      // Bottom-left Vent Cadence HUD Card(s)
+      const isMultiVent = game.vents.length > 1;
+      const isThreeVents = game.vents.length >= 3;
+      game.vents.forEach((vItem, vIdx) => {
+        const cardX = isThreeVents
+          ? 20 + vIdx * 212
+          : isMultiVent
+          ? 24 + vIdx * 300
+          : 24;
+        const cardY = 434;
+        const cardW = isThreeVents ? 204 : isMultiVent ? 288 : 368;
+        const cardH = 90;
+        const multiTarget = vItem.targets && vItem.targets.length > 1;
+        const isActiveRig = !isMultiVent || vIdx === game.activeVentIndex;
+        const stageTag = multiTarget
+          ? ` (${(vItem.activeTargetIndex || 0) + 1}/${vItem.targets.length})`
+          : "";
+        const shortName = isThreeVents ? `V${vIdx + 1}` : vItem.label;
+
+        ctx.fillStyle = isActiveRig
+          ? "rgba(16, 28, 42, 0.95)"
+          : "rgba(14, 24, 36, 0.84)";
+        roundRectPath(ctx, cardX, cardY, cardW, cardH, 9);
+        ctx.fill();
+        ctx.strokeStyle =
+          vItem.targetShiftFlash > 0
+            ? "#ffd27a"
+            : vItem.matched
+            ? "#86c29d"
+            : isActiveRig
+            ? "#ffd27a"
+            : "#536764";
+        ctx.lineWidth = vItem.targetShiftFlash > 0 ? 2.8 : isActiveRig ? 2.2 : 1.5;
+        ctx.stroke();
+
+        // Status header: explicitly indicates active rig and match/miss status
+        let statusText = `${shortName}${stageTag} · CADENCE MATCHED ✓`;
+        if (isThreeVents) {
+          statusText = `${shortName} · MATCHED ✓`;
+        }
+        let statusColor = "#91c6a2";
+        if (!vItem.matched) {
+          const diff = vItem.cadence - vItem.targetCadence;
+          const missHint = diff < 0 ? "TOO FAST" : "TOO SLOW";
+          if (isMultiVent) {
+            statusText = isActiveRig
+              ? `${shortName} · ACTIVE · ${missHint}`
+              : `${shortName} · ${vIdx > game.activeVentIndex ? "NEXT" : "UNTUNED"}`;
+          } else if (multiTarget) {
+            statusText = `${vItem.label}${stageTag} · ${missHint} (MISSES TARGET)`;
+          } else {
+            statusText = `${vItem.label} · DRAG WEIGHT TO MATCH`;
+          }
+          statusColor = isActiveRig ? "#ffd27a" : "#c7b287";
+        } else if (isMultiVent && isActiveRig) {
+          statusText = `${shortName} · ACTIVE · MATCHED ✓`;
+        }
+        ctx.fillStyle = statusColor;
+        ctx.font = isThreeVents
+          ? "700 9.5px Verdana, sans-serif"
+          : "700 10.5px Verdana, sans-serif";
+        ctx.fillText(statusText, cardX + (isThreeVents ? 11 : 14), cardY + 22);
+
+        // Beat indicator dot on top-right of card
+        const pulseScale = 1 + vItem.beatPulse * 0.45;
+        ctx.fillStyle = vItem.matched ? "#86c29d" : "#f1c674";
+        ctx.beginPath();
+        ctx.arc(
+          cardX + cardW - (isThreeVents ? 15 : 20),
+          cardY + 18,
+          (isThreeVents ? 4.2 : 5) * pulseScale,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+
+        // Target & Current numeric readouts
+        if (isThreeVents) {
+          ctx.fillStyle = "#fff0cf";
+          ctx.font = "600 11px Verdana, sans-serif";
+          ctx.fillText("Tgt", cardX + 11, cardY + 45);
+          ctx.fillStyle = "#f1c674";
+          ctx.font = "700 13px Verdana, sans-serif";
+          ctx.fillText(`${vItem.targetCadence.toFixed(1)}s`, cardX + 38, cardY + 45);
+
+          ctx.fillStyle = "#fff0cf";
+          ctx.font = "600 11px Verdana, sans-serif";
+          ctx.fillText("Cur", cardX + 98, cardY + 45);
+          ctx.fillStyle = vItem.matched ? "#91c6a2" : "#ffcf87";
+          ctx.font = "700 13px Verdana, sans-serif";
+          ctx.fillText(`${vItem.cadence.toFixed(1)}s`, cardX + 126, cardY + 45);
+        } else {
+          ctx.fillStyle = "#fff0cf";
+          ctx.font = "600 12.5px Verdana, sans-serif";
+          ctx.fillText(
+            multiTarget ? `Target ${vItem.activeTargetIndex + 1}` : "Target",
+            cardX + 14,
+            cardY + 45
+          );
+          ctx.fillStyle = "#f1c674";
+          ctx.font = "700 14.5px Verdana, sans-serif";
+          ctx.fillText(
+            `${vItem.targetCadence.toFixed(1)}s`,
+            cardX + (multiTarget ? 80 : isMultiVent ? 64 : 70),
+            cardY + 45
+          );
+
+          ctx.fillStyle = "#fff0cf";
+          ctx.font = "600 12.5px Verdana, sans-serif";
+          ctx.fillText("Current", cardX + (isMultiVent ? 124 : 156), cardY + 45);
+          ctx.fillStyle = vItem.matched ? "#91c6a2" : "#ffcf87";
+          ctx.font = "700 14.5px Verdana, sans-serif";
+          ctx.fillText(
+            `${vItem.cadence.toFixed(1)}s`,
+            cardX + (isMultiVent ? 184 : 220),
+            cardY + 45
+          );
+        }
+
+        // Interactive horizontal cadence slider inside card
+        const sx = cardX + (isThreeVents ? 12 : isMultiVent ? 16 : 18);
+        const sy = cardY + 72;
+        const sw = isThreeVents ? 148 : isMultiVent ? 212 : 260;
+
+        ctx.strokeStyle = "#3a5159";
+        ctx.lineWidth = 5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + sw, sy);
+        ctx.stroke();
+
+        // Target markers on HUD slider
+        (vItem.targets || [vItem.targetCadence]).forEach((tVal, tIdx) => {
+          const targetT =
+            (tVal - vItem.minCadence) / (vItem.maxCadence - vItem.minCadence);
+          const tx = sx + sw * targetT;
+          const isActiveTarget = tIdx === (vItem.activeTargetIndex || 0);
+          ctx.strokeStyle = isActiveTarget
+            ? "#ffd27a"
+            : "rgba(183, 201, 189, 0.55)";
+          ctx.lineWidth = isActiveTarget ? 2.8 : 1.8;
+          ctx.beginPath();
+          ctx.moveTo(tx, sy - (isActiveTarget ? 8 : 5));
+          ctx.lineTo(tx, sy + (isActiveTarget ? 8 : 5));
+          ctx.stroke();
+        });
+
+        // Filled bar & draggable handle on HUD slider
+        const kx = sx + sw * vItem.weightPos;
+        ctx.strokeStyle = vItem.matched ? "#86c29d" : "#d8a85e";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(kx, sy);
+        ctx.stroke();
+
+        ctx.fillStyle = vItem.matched ? "#86c29d" : "#f6d27d";
+        ctx.strokeStyle = "#fff0cf";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(kx, sy, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#a9c5ae";
+        ctx.font = "600 10px Verdana, sans-serif";
+        ctx.fillText(`${vItem.maxCadence.toFixed(1)}s`, sx + sw + 10, sy + 3);
+      });
+
+      // Pressure Warning HUD Card (bottom-center for 1 vent, top-left below title for 2 vents)
+      if (game.eruption && game.eruption.enabled) {
+        const er = game.eruption;
+        const px = isMultiVent ? 24 : 404;
+        const py = isMultiVent ? 62 : 434;
+        const pw = 222;
+        const ph = isMultiVent ? 74 : 90;
+
+        let border = "#86c29d";
+        let bg = "rgba(16, 28, 42, 0.94)";
+        let header = `CALM · ${er.remaining.toFixed(1)}s`;
+        let sub = isThreeVents
+          ? "Crossing 3 open · Safe"
+          : isMultiVent
+          ? "Lower route open · Safe"
+          : "Bridge open · Safe to cross";
+        let barColor = "#86c29d";
+        let textColor = "#91c6a2";
+
+        if (er.phase === "warning") {
+          border = "#f0b85f";
+          bg = "rgba(40, 31, 40, 0.96)";
+          header = `ERUPTION IN ${er.remaining.toFixed(1)}s`;
+          sub = isThreeVents
+            ? "Crossing 3 blocks soon"
+            : isMultiVent
+            ? "Lower route blocks soon"
+            : "Wait on Safe Wait Ledge";
+          barColor = "#ed9853";
+          textColor = "#ffd08a";
+        } else if (er.phase === "eruption") {
+          border = "#e58c55";
+          bg = "rgba(46, 25, 30, 0.96)";
+          header = `ERUPTING · ${er.remaining.toFixed(1)}s`;
+          sub = isThreeVents
+            ? "Crossing 3 unsafe · Wait"
+            : isMultiVent
+            ? "Lower blocked · Use Bypass"
+            : "Bridge unsafe · Stay back";
+          barColor = "#e58c55";
+          textColor = "#ff9e74";
+        } else if (er.phase === "recovery") {
+          border = "#9fd8cc";
+          bg = "rgba(16, 32, 42, 0.95)";
+          header = `RECOVERY · ${er.remaining.toFixed(1)}s`;
+          sub = isThreeVents
+            ? "Crossing 3 cooling · Safe"
+            : isMultiVent
+            ? "Lower cooling · Safe now"
+            : "Cooling · Safe to cross";
+          barColor = "#9fd8cc";
+          textColor = "#a8dcd0";
+        }
+
+        ctx.fillStyle = bg;
+        roundRectPath(ctx, px, py, pw, ph, 9);
+        ctx.fill();
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Shape icon (triangle for warning/eruption, circle for calm/recovery)
+        if (er.phase === "warning" || er.phase === "eruption") {
+          ctx.fillStyle = barColor;
+          ctx.beginPath();
+          ctx.moveTo(px + 20, py + 13);
+          ctx.lineTo(px + 28, py + 27);
+          ctx.lineTo(px + 12, py + 27);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#281f28";
+          ctx.font = "700 10px Verdana, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("!", px + 20, py + 25);
+          ctx.textAlign = "left";
+        } else {
+          ctx.fillStyle = barColor;
+          ctx.beginPath();
+          ctx.arc(px + 20, py + 20, 7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = textColor;
+        ctx.font = "700 11.5px Verdana, sans-serif";
+        ctx.fillText(header, px + 36, py + 24);
+
+        ctx.fillStyle = "#e7dfc7";
+        ctx.font = "500 11px Verdana, sans-serif";
+        ctx.fillText(sub, px + 14, py + (isMultiVent ? 44 : 48));
+
+        const barW = pw - 28;
+        const frac = er.duration > 0 ? Math.max(0, er.remaining / er.duration) : 0;
+        ctx.fillStyle = "#2b3b44";
+        roundRectPath(ctx, px + 14, py + (isMultiVent ? 56 : 64), barW, 8, 4);
+        ctx.fill();
+        if (frac > 0.01) {
+          ctx.fillStyle = barColor;
+          roundRectPath(
+            ctx,
+            px + 14,
+            py + (isMultiVent ? 56 : 64),
+            Math.max(6, barW * frac),
+            8,
+            4
+          );
+          ctx.fill();
+        }
+      }
+
+      // Top-right Dual-Battery Dash HUD when dash is enabled
+      if (lvl.features && lvl.features.dashEnabled) {
+        const bx = 686;
+        const by = 56;
+        const bw = 250;
+        const bh = 68;
+        const totalPct = Math.round(
+          ((game.batteries.left + game.batteries.right) / 2) * 100
+        );
+
+        ctx.fillStyle = "rgba(16, 28, 42, 0.93)";
+        roundRectPath(ctx, bx, by, bw, bh, 8);
+        ctx.fill();
+        ctx.strokeStyle =
+          game.dashState === "ACTIVE"
+            ? "#ffd27a"
+            : game.isRecharging
+            ? "#86c29d"
+            : "#687b75";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = "#d6ddc5";
+        ctx.font = "700 10.5px Verdana, sans-serif";
+        ctx.fillText("DASH BATTERIES", bx + 12, by + 18);
+
+        let dashBadge = "READY";
+        let dashBadgeColor = "#91c6a2";
+        if (game.dashState === "ACTIVE") {
+          dashBadge = "DASHING";
+          dashBadgeColor = "#ffd27a";
+        } else if (game.isRecharging) {
+          dashBadge = "RECHARGING";
+          dashBadgeColor = "#86c29d";
+        } else if (game.dashState === "RECHARGING") {
+          dashBadge = "LOW ENERGY";
+          dashBadgeColor = "#f0b85f";
+        }
+
+        ctx.fillStyle = dashBadgeColor;
+        ctx.font = "700 10px Verdana, sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(dashBadge, bx + bw - 12, by + 18);
+        ctx.textAlign = "left";
+
+        // Cell 1 & Cell 2 bars
+        const cellW = 86;
+        const cellH = 14;
+        const c1x = bx + 12;
+        const c2x = bx + 106;
+        const cy = by + 26;
+
+        [game.batteries.left, game.batteries.right].forEach((val, idx) => {
+          const cx = idx === 0 ? c1x : c2x;
+          ctx.fillStyle = "#263b44";
+          roundRectPath(ctx, cx, cy, cellW, cellH, 4);
+          ctx.fill();
+          if (val > 0.01) {
+            ctx.fillStyle = val >= 0.9 ? "#86c29d" : "#f1c674";
+            roundRectPath(ctx, cx, cy, Math.max(4, cellW * val), cellH, 4);
+            ctx.fill();
+          }
+        });
+
+        ctx.fillStyle = "#f1c674";
+        ctx.font = "700 13px Verdana, sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(`${totalPct}%`, bx + bw - 12, by + 38);
+        ctx.textAlign = "left";
+
+        ctx.fillStyle = "#a9c5ae";
+        ctx.font = "600 10px Verdana, sans-serif";
+        ctx.fillText("CELL 1", c1x, by + 56);
+        ctx.fillText("CELL 2", c2x, by + 56);
+        ctx.fillStyle = "#ffd27a";
+        ctx.textAlign = "right";
+        ctx.fillText("Shift", bx + bw - 12, by + 56);
+        ctx.textAlign = "left";
+      }
+
+      // Bottom-right Controls Card
+      const ctrlX = isThreeVents ? 658 : isMultiVent ? 626 : 638;
+      const ctrlY = 446;
+      const ctrlW = isThreeVents ? 282 : isMultiVent ? 310 : 298;
+      const ctrlH = 78;
+      ctx.fillStyle = "rgba(16, 28, 42, 0.9)";
+      roundRectPath(ctx, ctrlX, ctrlY, ctrlW, ctrlH, 9);
+      ctx.fill();
+      ctx.strokeStyle = "#687b75";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = "#d6ddc5";
+      ctx.font = "700 11px Verdana, sans-serif";
+      ctx.fillText("CONTROLS", ctrlX + 14, ctrlY + 20);
+
+      ctx.fillStyle = "#fff0cf";
+      ctx.font = isThreeVents
+        ? "500 10.2px Verdana, sans-serif"
+        : "500 11px Verdana, sans-serif";
+      if (lvl.features && lvl.features.dashEnabled) {
+        ctx.fillText(
+          "Move: A/D or ←/→  Jump: Space  Dash: Shift",
+          ctrlX + (isThreeVents ? 10 : 12),
+          ctrlY + 42
+        );
+        ctx.fillText(
+          "Tune Vent: Drag or ↑ / ↓   Restart: R",
+          ctrlX + (isThreeVents ? 10 : 12),
+          ctrlY + 62
+        );
+      } else {
+        ctx.fillText("Move: A / D or ← / →    Jump: Space", ctrlX + 14, ctrlY + 42);
+        ctx.fillText("Tune Vent: Drag or ↑ / ↓  Restart: R", ctrlX + 14, ctrlY + 62);
+      }
+    }
+
+    _drawHudButton(ctx, game, id, x, y, w, h, label, bg, border) {
+      const hovered = this._registerButton(game, id, x, y, w, h);
+      ctx.fillStyle = hovered ? "#2a4557" : bg;
+      roundRectPath(ctx, x, y, w, h, 7);
+      ctx.fill();
+      ctx.strokeStyle = hovered ? "#ffd27a" : border;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      ctx.fillStyle = "#fff1d1";
+      ctx.font = "600 12px Verdana, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(label, x + w / 2, y + h / 2 + 4);
+      ctx.textAlign = "left";
+    }
+
+    _drawPrimaryButton(ctx, game, id, x, y, w, h, label, accent = "#86c29d") {
+      const hovered = this._registerButton(game, id, x, y, w, h);
+      ctx.fillStyle = hovered ? "#ffd27a" : accent;
+      roundRectPath(ctx, x, y, w, h, 10);
+      ctx.fill();
+      ctx.strokeStyle = "#fff1d1";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = "#101e31";
+      ctx.font = "700 14px Verdana, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(label, x + w / 2, y + h / 2 + 5);
+      ctx.textAlign = "left";
+    }
+
   }
 
   GM.Renderer = Renderer;
