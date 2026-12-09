@@ -252,6 +252,118 @@
       });
     }
 
+    _handlePointerAndButtons() {
+      const ptr = this.input.pointer;
+      this.hoveredButtonId = null;
+
+      for (let i = this.uiButtons.length - 1; i >= 0; i--) {
+        const btn = this.uiButtons[i];
+        if (
+          ptr.x >= btn.x &&
+          ptr.x <= btn.x + btn.w &&
+          ptr.y >= btn.y &&
+          ptr.y <= btn.y + btn.h
+        ) {
+          this.hoveredButtonId = btn.id;
+          break;
+        }
+      }
+
+      if (ptr.justPressed && this.hoveredButtonId) {
+        this._activateButton(this.hoveredButtonId);
+        return true;
+      }
+
+      if (this.state !== "PLAYING") {
+        for (const v of this.vents) {
+          v.dragging = false;
+          v.hovered = false;
+        }
+        return false;
+      }
+
+      // Vent knob & HUD slider pointer interaction
+      for (let i = 0; i < this.vents.length; i++) {
+        const vent = this.vents[i];
+        const knob = this._getVentWeightPos(vent);
+        const distKnob = Math.hypot(ptr.x - knob.x, ptr.y - knob.y);
+        const onTrack =
+          Math.abs(ptr.x - vent.x) <= 28 &&
+          ptr.y >= vent.trackTopY - 18 &&
+          ptr.y <= vent.trackBottomY + 18;
+        const slider = this._getHudSliderRect(i);
+        const onHudSlider =
+          ptr.x >= slider.x - 10 &&
+          ptr.x <= slider.x + slider.w + 10 &&
+          ptr.y >= slider.y - 10 &&
+          ptr.y <= slider.y + slider.h + 10;
+
+        vent.hovered = distKnob <= 28 || onTrack || onHudSlider;
+
+        if (ptr.justPressed && (distKnob <= 32 || onTrack || onHudSlider)) {
+          vent.dragging = onHudSlider ? "hud" : "world";
+          this.activeVentIndex = i;
+          if (this.sound) this.sound.ensureContext();
+        }
+
+        if (vent.dragging && ptr.isDown) {
+          if (vent.dragging === "hud") {
+            const t = (ptr.x - slider.x) / slider.w;
+            this._updateVentCadence(vent, t);
+          } else {
+            const t =
+              (ptr.y - vent.trackTopY) /
+              (vent.trackBottomY - vent.trackTopY);
+            this._updateVentCadence(vent, t);
+          }
+        }
+
+        if (ptr.justReleased || !ptr.isDown) {
+          vent.dragging = false;
+        }
+      }
+
+      return false;
+    }
+
+    _activateButton(id) {
+      if (this.sound) this.sound.ensureContext();
+
+      if (id === "start") {
+        this.state = "PLAYING";
+      } else if (id.startsWith("select-level-")) {
+        const idx = parseInt(id.replace("select-level-", ""), 10);
+        if (!Number.isNaN(idx)) {
+          this.loadLevel(idx, "TITLE");
+        }
+      } else if (id === "restart" || id === "replay") {
+        this.restartLevel();
+      } else if (id === "replay-all") {
+        this.loadLevel(0, "PLAYING");
+      } else if (id === "continue") {
+        this.advanceLevel();
+      } else if (id === "sound") {
+        this.sound.toggleMute();
+      } else if (id === "title") {
+        this.loadLevel(this.levelIndex, "TITLE");
+      }
+    }
+
+    _updateCursor() {
+      const anyDragging = this.vents.some((v) => v.dragging);
+      const anyHovered = this.vents.some((v) => v.hovered);
+
+      if (anyDragging) {
+        this.canvas.style.cursor = "grabbing";
+      } else if (this.hoveredButtonId) {
+        this.canvas.style.cursor = "pointer";
+      } else if (anyHovered) {
+        this.canvas.style.cursor = "grab";
+      } else {
+        this.canvas.style.cursor = "default";
+      }
+    }
+
   }
 
   GM.Game = Game;
