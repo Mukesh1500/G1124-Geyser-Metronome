@@ -364,6 +364,180 @@
       }
     }
 
+    _updateVentsAndPlatforms(dt, allowSound) {
+      // Optional keyboard fine-tuning (single vent anywhere, or closest vent within 115px)
+      if (this.state === "PLAYING") {
+        const up = this.input.isHeld("ArrowUp");
+        const down = this.input.isHeld("ArrowDown");
+        if (up || down) {
+          let tuneIdx = -1;
+          if (this.vents.length === 1) {
+            tuneIdx = 0;
+          } else {
+            let bestDist = 115;
+            const pcx = this.player.x + this.player.w / 2;
+            for (let i = 0; i < this.vents.length; i++) {
+              const d = Math.abs(pcx - this.vents[i].x);
+              if (d < bestDist) {
+                bestDist = d;
+                tuneIdx = i;
+              }
+            }
+          }
+          if (tuneIdx >= 0) {
+            this.activeVentIndex = tuneIdx;
+            const dir = (down ? 1 : 0) - (up ? 1 : 0);
+            this._updateVentCadence(
+              this.vents[tuneIdx],
+              this.vents[tuneIdx].weightPos + dir * dt * 0.45
+            );
+          }
+        }
+      }
+
+      for (let i = 0; i < this.vents.length; i++) {
+        const vent = this.vents[i];
+
+        vent.matchFlash = Math.max(0, vent.matchFlash - dt * 1.8);
+        vent.targetShiftFlash = Math.max(0, vent.targetShiftFlash - dt * 1.1);
+        vent.beatPulse = Math.max(0, vent.beatPulse - dt * 2.4);
+
+        vent.beatTimer += dt;
+        if (vent.beatTimer >= vent.cadence) {
+          vent.beatTimer -= vent.cadence;
+          vent.beatPulse = 1;
+          if (allowSound && this.state === "PLAYING" && this.sound) {
+            this.sound.playBeat(vent.matched);
+          }
+
+          // Emit rhythmic steam puff from vent chimney
+          const puffCount = vent.matched ? 4 : 2;
+          for (let i = 0; i < puffCount; i++) {
+            this._spawnSteam(
+              vent.x + (Math.random() - 0.5) * 10,
+              vent.trackTopY - 22,
+              (Math.random() - 0.5) * 18,
+              -36 - Math.random() * 28,
+              vent.matched ? 10 + Math.random() * 6 : 7 + Math.random() * 4,
+              0.9 + Math.random() * 0.4,
+              vent.matched
+                ? "rgba(176, 224, 194, 0.78)"
+                : "rgba(255, 244, 218, 0.6)"
+            );
+          }
+        }
+
+        // Metronome needle swing matches current cadence
+        vent.swingPhase += (dt * Math.PI) / vent.cadence;
+        vent.swingAngle = Math.sin(vent.swingPhase) * 0.62;
+      }
+
+      for (const plat of this.platforms) {
+        plat.prevX = plat.x;
+        plat.prevY = plat.y;
+
+        const vent = this.vents.find((v) => v.id === plat.ventId) || this.vents[0];
+        const stageMatch =
+          plat.targetStage === undefined ||
+          !vent ||
+          plat.targetStage === vent.activeTargetIndex;
+        const stageCleared = Boolean(
+          vent && plat.targetStage !== undefined && vent.activeTargetIndex > plat.targetStage
+        );
+        const stageLocked = Boolean(
+          vent && plat.targetStage !== undefined && vent.activeTargetIndex < plat.targetStage
+        );
+        const platMatched = Boolean(vent && vent.matched && stageMatch);
+
+        plat.stageMatched = platMatched;
+        plat.stageCleared = stageCleared;
+        plat.stageLocked = stageLocked;
+
+        const halfPeriod = stageLocked
+          ? vent
+            ? vent.targets[plat.targetStage]
+            : 2.5
+          : vent
+          ? vent.cadence
+          : 2.0;
+        const fullPeriod = halfPeriod * 2;
+
+        plat.cyclePhase = (plat.cyclePhase + dt / fullPeriod) % 1;
+
+        let u = 0;
+        let verticalOffset = 0;
+
+        if (platMatched) {
+          // Steady metronome rhythm with clear dwell pause at both ends
+          const dwell = clamp(plat.dwellFraction || 0.28, 0.1, 0.42);
+          const halfDwell = dwell * 0.5;
+          const p = plat.cyclePhase;
+
+          if (p < 0.5) {
+            // Forward trip: Start -> End
+            if (p < halfDwell) {
+              u = 0;
+            } else if (p > 0.5 - halfDwell) {
+              u = 1;
+            } else {
+              const t = (p - halfDwell) / (0.5 - dwell);
+              u = easeInOutSine(t);
+            }
+          } else {
+            // Return trip: End -> Start
+            const pBack = p - 0.5;
+            if (pBack < halfDwell) {
+              u = 1;
+            } else if (pBack > 0.5 - halfDwell) {
+              u = 0;
+            } else {
+              const t = (pBack - halfDwell) / (0.5 - dwell);
+              u = 1 - easeInOutSine(t);
+            }
+          }
+          verticalOffset = Math.sin(this.time * 2.5) * 1.2;
+        } else if (stageLocked) {
+          // Waiting for its sequential stage: gentle idle hover near start
+          u = 0.08 + 0.08 * Math.sin(this.time * 1.6);
+          verticalOffset = Math.sin(this.time * 2.2) * 1.5;
+        } else {
+          // Unmatched or previously cleared stage: continuous motion without dwell
+          u = 0.5 - 0.5 * Math.cos(plat.cyclePhase * Math.PI * 2);
+          verticalOffset = stageCleared
+            ? Math.sin(this.time * 2.5) * 1.2
+            : Math.sin(this.time * 18) * 2.2;
+        }
+
+        plat.u = u;
+        plat.x = lerp(plat.startX, plat.endX, u);
+        plat.y = lerp(plat.startY, plat.endY, u) + verticalOffset;
+
+        plat.boardingReady = Boolean(platMatched && u <= 0.08);
+        plat.exitReady = Boolean(platMatched && u >= 0.92);
+        plat.approaching = Boolean(
+          platMatched && !plat.boardingReady && plat.cyclePhase >= 0.5 && u <= 0.45
+        );
+
+        // Ambient steam below platform
+        plat.steamTimer += dt;
+        const steamInterval = platMatched ? 0.18 : 0.11;
+        if (plat.steamTimer >= steamInterval) {
+          plat.steamTimer = 0;
+          this._spawnSteam(
+            plat.x + 20 + Math.random() * (plat.w - 40),
+            plat.y + plat.h + 4,
+            (Math.random() - 0.5) * 12,
+            24 + Math.random() * 18,
+            5 + Math.random() * 4,
+            0.55,
+            platMatched
+              ? "rgba(162, 218, 182, 0.55)"
+              : "rgba(255, 226, 175, 0.45)"
+          );
+        }
+      }
+    }
+
   }
 
   GM.Game = Game;
