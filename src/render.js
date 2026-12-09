@@ -915,6 +915,123 @@
       }
     }
 
+    _drawParticlesAndRings(ctx, game) {
+      for (const ring of game.rings) {
+        ctx.save();
+        ctx.strokeStyle = ring.color;
+        ctx.globalAlpha = ring.alpha;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      for (const pt of game.particles) {
+        const alpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = pt.tint;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const ghost of game.dashGhosts || []) {
+        const alpha = Math.max(0, (ghost.life / ghost.maxLife) * 0.45);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = "#86c29d";
+        roundRectPath(ctx, ghost.x + 2, ghost.y + 6, ghost.w - 4, ghost.h - 10, 8);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    _drawPlayer(ctx, p, gameState) {
+      if (gameState === "LOST") return;
+
+      const cx = p.x + p.w / 2;
+      const bottomY = p.y + p.h;
+      const walkBob = p.grounded ? Math.abs(Math.sin(p.walkPhase)) * 2.5 : 0;
+      const isDashing = (p.dashTimer || 0) > 0;
+      const stretchX = isDashing
+        ? 1.24
+        : 1 - p.jumpStretch * 0.12 + p.landSquash * 0.14;
+      const stretchY = isDashing
+        ? 0.84
+        : 1 + p.jumpStretch * 0.14 - p.landSquash * 0.14;
+
+      ctx.save();
+      ctx.translate(cx, bottomY - walkBob);
+      ctx.scale(stretchX * p.facing, stretchY);
+
+      if (isDashing) {
+        ctx.fillStyle = "rgba(134, 194, 157, 0.35)";
+        ctx.beginPath();
+        ctx.ellipse(-4, -21, 20, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Ground shadow
+      if (p.grounded) {
+        ctx.fillStyle = "rgba(10, 18, 28, 0.35)";
+        ctx.beginPath();
+        ctx.ellipse(0, walkBob, 14, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Feet / boots
+      const stride = p.grounded ? Math.sin(p.walkPhase) * 5 : 4;
+      ctx.fillStyle = "#355c67";
+      ctx.strokeStyle = "#222b33";
+      ctx.lineWidth = 2;
+      roundRectPath(ctx, -10 + stride * 0.5, -9, 9, 9, 3);
+      ctx.fill();
+      ctx.stroke();
+      roundRectPath(ctx, 1 - stride * 0.5, -9, 9, 9, 3);
+      ctx.fill();
+      ctx.stroke();
+
+      // Parka torso
+      ctx.fillStyle = "#e9b56d";
+      ctx.strokeStyle = "#2d282d";
+      ctx.lineWidth = 2.5;
+      roundRectPath(ctx, -12, -34, 24, 27, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Scarf accent
+      ctx.fillStyle = "#d57954";
+      roundRectPath(ctx, -13, -24, 18, 6, 3);
+      ctx.fill();
+
+      // Explorer cap / hood
+      ctx.fillStyle = "#314451";
+      ctx.strokeStyle = "#2d282d";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, -31, 11.5, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Face visor
+      ctx.fillStyle = "#f4d08c";
+      roundRectPath(ctx, -8, -30, 18, 12, 5);
+      ctx.fill();
+
+      // Eyes (facing right in local space)
+      ctx.fillStyle = "#24313a";
+      ctx.beginPath();
+      ctx.arc(1, -24, 1.8, 0, Math.PI * 2);
+      ctx.arc(7, -24, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
   }
 
   GM.Renderer = Renderer;
