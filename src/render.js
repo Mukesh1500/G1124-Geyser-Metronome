@@ -1540,6 +1540,207 @@
       ctx.textAlign = "left";
     }
 
+    _drawOverlayBackdrop(ctx) {
+      ctx.fillStyle = "rgba(9, 17, 27, 0.72)";
+      ctx.fillRect(0, 0, this.width, this.height);
+    }
+
+    _drawTitleOverlay(ctx, game) {
+      this._drawOverlayBackdrop(ctx);
+
+      const lvl = game.level;
+      const perRow =
+        GM.LEVELS.length > 6 ? 4 : GM.LEVELS.length > 4 ? 3 : GM.LEVELS.length;
+      const rows = GM.LEVELS.length > 1 ? Math.ceil(GM.LEVELS.length / perRow) : 0;
+      const boxW =
+        GM.LEVELS.length > 6
+          ? 680
+          : GM.LEVELS.length > 4
+          ? 640
+          : GM.LEVELS.length > 3
+          ? 660
+          : GM.LEVELS.length > 2
+          ? 600
+          : 560;
+      const boxH =
+        rows >= 3 ? 420 : rows === 2 ? 382 : rows === 1 ? 344 : 310;
+      const bx = (this.width - boxW) / 2;
+      const by = (this.height - boxH) / 2;
+
+      ctx.fillStyle = "rgba(16, 28, 42, 0.96)";
+      roundRectPath(ctx, bx, by, boxW, boxH, 14);
+      ctx.fill();
+      ctx.strokeStyle = "#b9a67e";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#f1c674";
+      ctx.font = "700 12px Verdana, sans-serif";
+      ctx.fillText(
+        `LEVEL ${lvl.id} · ${lvl.title.toUpperCase()}`,
+        this.width / 2,
+        by + 36
+      );
+
+      ctx.fillStyle = "#fff1d1";
+      ctx.font = "700 28px Verdana, sans-serif";
+      ctx.fillText("GEYSER METRONOME", this.width / 2, by + 72);
+
+      // Level selector pills when multiple levels exist (wraps cleanly into rows)
+      let contentOffsetY = 0;
+      if (GM.LEVELS.length > 1) {
+        contentOffsetY = 38 + (rows - 1) * 36;
+        const gap = 10;
+        const rowGap = 8;
+        const maxRowW = boxW - 44;
+        const pillW = Math.min(
+          216,
+          Math.floor((maxRowW - gap * (perRow - 1)) / perRow)
+        );
+        const pillYStart = by + 90;
+
+        for (let r = 0; r < rows; r++) {
+          const slice = GM.LEVELS.slice(r * perRow, (r + 1) * perRow);
+          const totalW = slice.length * pillW + (slice.length - 1) * gap;
+          const startX = (this.width - totalW) / 2;
+          const pillY = pillYStart + r * (28 + rowGap);
+
+          slice.forEach((item, colIdx) => {
+            const idx = r * perRow + colIdx;
+            const px = startX + colIdx * (pillW + gap);
+            const selected = idx === game.levelIndex;
+            const hovered = this._registerButton(
+              game,
+              `select-level-${idx}`,
+              px,
+              pillY,
+              pillW,
+              28
+            );
+            ctx.fillStyle = selected
+              ? "#2a4958"
+              : hovered
+              ? "#203645"
+              : "#132230";
+            roundRectPath(ctx, px, pillY, pillW, 28, 8);
+            ctx.fill();
+            ctx.strokeStyle = selected
+              ? "#86c29d"
+              : hovered
+              ? "#ffd27a"
+              : "#4c6266";
+            ctx.lineWidth = selected ? 2 : 1.4;
+            ctx.stroke();
+
+            ctx.fillStyle = selected ? "#fff1d1" : "#b7c9bd";
+            ctx.font = selected
+              ? "700 10.5px Verdana, sans-serif"
+              : "600 10.5px Verdana, sans-serif";
+            ctx.fillText(
+              `${item.code} · ${item.title}`,
+              px + pillW / 2,
+              pillY + 18
+            );
+          });
+        }
+      }
+
+      ctx.fillStyle = "#c8d7cc";
+      ctx.font = "400 13px Verdana, sans-serif";
+      const summary =
+        lvl.summary ||
+        "Match the steam vent's rhythm, wait for a safe crossing window, and reach the exit.";
+      // Split cleanly at ~64 chars on word boundary for crisp 2-line layout
+      const words = summary.split(" ");
+      let line1 = "";
+      let line2 = "";
+      for (const word of words) {
+        if ((line1 + " " + word).trim().length <= 64 && line2 === "") {
+          line1 = (line1 + " " + word).trim();
+        } else {
+          line2 = (line2 + " " + word).trim();
+        }
+      }
+      ctx.fillText(line1, this.width / 2, by + 108 + contentOffsetY);
+      if (line2) {
+        ctx.fillText(line2, this.width / 2, by + 128 + contentOffsetY);
+      }
+
+      // Mini control chips
+      const lines =
+        lvl.features && lvl.features.dashEnabled
+          ? [
+              "Move: A / D or ← / →   ·   Jump: Space   ·   Dash: Shift",
+              "Tune Vent 01: Drag weight (or ↑ / ↓)   ·   Restart: R",
+              "Batteries recharge fastest on the safe Recharge Ledge",
+            ]
+          : [
+              "Move: A / D or ← / →     ·     Jump: Space",
+              "Tune Vent 01: Drag the brass pendulum weight with your mouse",
+              "Instant Restart: R",
+            ];
+      ctx.fillStyle = "#e7dfc7";
+      ctx.font = "600 12px Verdana, sans-serif";
+      lines.forEach((line, i) => {
+        ctx.fillText(line, this.width / 2, by + 168 + contentOffsetY + i * 22);
+      });
+      ctx.textAlign = "left";
+
+      this._drawPrimaryButton(
+        ctx,
+        game,
+        "start",
+        this.width / 2 - 115,
+        by + boxH - 64,
+        230,
+        42,
+        `Start Level ${lvl.id} (Space)`
+      );
+    }
+
+    _drawLostOverlay(ctx, game) {
+      this._drawOverlayBackdrop(ctx);
+
+      const boxW = 490;
+      const boxH = 228;
+      const bx = (this.width - boxW) / 2;
+      const by = (this.height - boxH) / 2;
+
+      ctx.fillStyle = "rgba(22, 27, 38, 0.96)";
+      roundRectPath(ctx, bx, by, boxW, boxH, 14);
+      ctx.fill();
+      ctx.strokeStyle = "#e58c55";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#ffd08a";
+      ctx.font = "700 24px Verdana, sans-serif";
+      ctx.fillText(game.lostTitle || "Fell Into the Basin", this.width / 2, by + 54);
+
+      ctx.fillStyle = "#e7dfc7";
+      ctx.font = "400 13px Verdana, sans-serif";
+      ctx.fillText(game.lostTip, this.width / 2, by + 98);
+
+      ctx.fillStyle = "#a9c5ae";
+      ctx.font = "500 12px Verdana, sans-serif";
+      ctx.fillText("Press R or click below for an instant retry.", this.width / 2, by + 126);
+      ctx.textAlign = "left";
+
+      this._drawPrimaryButton(
+        ctx,
+        game,
+        "restart",
+        this.width / 2 - 105,
+        by + 156,
+        210,
+        42,
+        "Restart Level (R)",
+        "#f1c674"
+      );
+    }
+
   }
 
   GM.Renderer = Renderer;
