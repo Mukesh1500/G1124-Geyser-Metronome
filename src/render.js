@@ -148,6 +148,431 @@
       ctx.textAlign = "left";
     }
 
+    _drawVentConduit(ctx, game) {
+      if (!game.vents.length || !game.platforms.length) return;
+
+      // Dashed pipe linking each vent strictly to its own linked platform(s)
+      game.vents.forEach((vent, vIdx) => {
+        const linkedPlats = game.platforms.filter(
+          (p) => p.ventId === vent.id || (game.vents.length === 1 && !p.ventId)
+        );
+        if (!linkedPlats.length) return;
+
+        const isActiveRig =
+          game.vents.length === 1 || vIdx === game.activeVentIndex;
+        const conduitY = Math.max(vent.baseY + 42, 424 - vIdx * 10);
+        const maxSpanX = Math.max(...linkedPlats.map((p) => p.endX + p.w / 2));
+
+        ctx.save();
+        ctx.globalAlpha = isActiveRig ? 1 : 0.45;
+        ctx.strokeStyle = vent.matched
+          ? "rgba(134, 194, 157, 0.75)"
+          : isActiveRig
+          ? "rgba(255, 210, 122, 0.65)"
+          : "rgba(241, 198, 116, 0.35)";
+        ctx.lineWidth = isActiveRig ? 3.5 : 2.2;
+        ctx.setLineDash([7, 7]);
+        ctx.lineDashOffset = -game.time * (vent.matched ? 26 : 14);
+        ctx.beginPath();
+        ctx.moveTo(vent.x, vent.baseY + 12);
+        ctx.lineTo(vent.x, conduitY);
+        ctx.lineTo(maxSpanX, conduitY);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // Platform travel rails across the gap(s)
+      ctx.save();
+      ctx.strokeStyle = "rgba(189, 208, 155, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 6]);
+      for (const plat of game.platforms) {
+        ctx.beginPath();
+        ctx.moveTo(plat.startX, plat.startY + 9);
+        ctx.lineTo(plat.endX + plat.w, plat.endY + 9);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    _drawLedges(ctx, game) {
+      for (const ledge of game.level.ledges) {
+        // Main stone block
+        ctx.fillStyle = "#49645e";
+        roundRectPath(ctx, ledge.x, ledge.y, ledge.w, ledge.h, 8);
+        ctx.fill();
+
+        // Top mossy/sage rim (glowing emerald on Recharge Ledge)
+        ctx.fillStyle = ledge.recharge ? "#86c29d" : "#9dbb91";
+        roundRectPath(ctx, ledge.x, ledge.y, ledge.w, 10, 4);
+        ctx.fill();
+
+        // Recharge pad aura & label
+        if (ledge.recharge) {
+          const pulse = 0.55 + 0.45 * Math.sin(game.time * 4);
+          ctx.fillStyle = `rgba(134, 194, 157, ${0.14 * pulse})`;
+          roundRectPath(ctx, ledge.x + 12, ledge.y - 16, ledge.w - 24, 16, 6);
+          ctx.fill();
+
+          ctx.strokeStyle = `rgba(134, 194, 157, ${0.55 * pulse})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(ledge.x + 14, ledge.y + 2);
+          ctx.lineTo(ledge.x + ledge.w - 14, ledge.y + 2);
+          ctx.stroke();
+
+          ctx.fillStyle = "#91c6a2";
+          ctx.font = "700 9.5px Verdana, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("⚡ ENERGY RECHARGE", ledge.x + ledge.w / 2, ledge.y - 5);
+          ctx.textAlign = "left";
+        }
+
+        // Subtle stone bevel border
+        ctx.strokeStyle = "rgba(255, 241, 209, 0.14)";
+        ctx.lineWidth = 1.5;
+        roundRectPath(ctx, ledge.x + 1, ledge.y + 1, ledge.w - 2, ledge.h - 2, 8);
+        ctx.stroke();
+
+        // Ledge role label (skip inside label on thin shelves like floating bypasses)
+        if (ledge.h >= 40) {
+          ctx.fillStyle = "rgba(214, 221, 197, 0.65)";
+          ctx.font = "700 10.5px Verdana, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(ledge.label, ledge.x + ledge.w / 2, ledge.y + 29);
+          ctx.textAlign = "left";
+        }
+      }
+
+      // Optional dash shortcut arc indicator
+      if (game.level.dashHint) {
+        const dh = game.level.dashHint;
+        ctx.save();
+        ctx.strokeStyle = "rgba(134, 194, 157, 0.45)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.lineDashOffset = -game.time * 24;
+        ctx.beginPath();
+        ctx.moveTo(dh.fromX, dh.fromY);
+        ctx.quadraticCurveTo(
+          (dh.fromX + dh.toX) / 2,
+          Math.min(dh.fromY, dh.toY) - 44,
+          dh.toX,
+          dh.toY
+        );
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = "rgba(16, 28, 42, 0.85)";
+        roundRectPath(ctx, (dh.fromX + dh.toX) / 2 - 74, dh.fromY - 52, 148, 20, 6);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(134, 194, 157, 0.65)";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.fillStyle = "#91c6a2";
+        ctx.font = "700 9.5px Verdana, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(dh.label, (dh.fromX + dh.toX) / 2, dh.fromY - 38.5);
+        ctx.textAlign = "left";
+      }
+
+      // Branching route indicators (e.g. Level 6 fast dash vs safe, Level 8 upper bypass vs eruption route)
+      if (Array.isArray(game.level.routeHints)) {
+        for (const rh of game.level.routeHints) {
+          const isDash = rh.kind === "dash";
+          const isEruptionRoute = rh.kind === "eruption-route";
+          let color = isDash ? "#ffd27a" : "#9fd8cc";
+          let labelText = rh.label;
+
+          if (isEruptionRoute && game.eruption && game.eruption.enabled) {
+            const ph = game.eruption.phase;
+            if (ph === "eruption") {
+              color = "#ff9e74";
+              labelText = "LOWER · BLOCKED";
+            } else if (ph === "warning") {
+              color = "#ffd08a";
+              labelText = "LOWER · BLOCKS SOON";
+            } else {
+              color = "#91c6a2";
+              labelText = "LOWER · OPEN";
+            }
+          }
+
+          ctx.save();
+          ctx.strokeStyle = isEruptionRoute
+            ? color
+            : isDash
+            ? "rgba(255, 210, 122, 0.52)"
+            : "rgba(159, 216, 204, 0.45)";
+          ctx.globalAlpha = isEruptionRoute ? 0.65 : 1;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 6]);
+          ctx.lineDashOffset = -game.time * (isDash ? 28 : 14);
+          ctx.beginPath();
+          ctx.moveTo(rh.fromX, rh.fromY);
+          if (isDash) {
+            ctx.quadraticCurveTo(
+              (rh.fromX + rh.toX) / 2,
+              Math.min(rh.fromY, rh.toY) - (rh.arcLift || 44),
+              rh.toX,
+              rh.toY
+            );
+          } else {
+            ctx.lineTo(rh.toX, rh.toY);
+          }
+          ctx.stroke();
+          ctx.restore();
+
+          const lx = rh.labelX || (rh.fromX + rh.toX) / 2;
+          const ly = rh.labelY || rh.fromY - 46;
+          ctx.font = "700 9.5px Verdana, sans-serif";
+          const lw = Math.max(122, ctx.measureText(labelText).width + 20);
+          ctx.fillStyle = "rgba(16, 28, 42, 0.88)";
+          roundRectPath(ctx, lx - lw / 2, ly - 13, lw, 20, 6);
+          ctx.fill();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          ctx.fillStyle = color;
+          ctx.textAlign = "center";
+          ctx.fillText(labelText, lx, ly + 0.5);
+          ctx.textAlign = "left";
+        }
+      }
+    }
+
+    _drawStartAndExit(ctx, game) {
+      const { start, exit } = game.level;
+
+      // Start pad marker
+      ctx.fillStyle = "#2b4248";
+      roundRectPath(ctx, start.x - 24, start.y - 6, 48, 6, 3);
+      ctx.fill();
+      ctx.fillStyle = "#ffd27a";
+      ctx.fillRect(start.x - 16, start.y - 6, 32, 3);
+
+      // Exit archway
+      const gateX = exit.x;
+      const gateY = exit.y - exit.h;
+      const glow = 0.65 + 0.35 * Math.sin(game.time * 3.2);
+
+      // Soft aura behind exit
+      const aura = ctx.createRadialGradient(
+        gateX + exit.w / 2,
+        gateY + exit.h / 2,
+        6,
+        gateX + exit.w / 2,
+        gateY + exit.h / 2,
+        56
+      );
+      aura.addColorStop(0, `rgba(255, 210, 122, ${0.35 * glow})`);
+      aura.addColorStop(1, "rgba(255, 210, 122, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(gateX + exit.w / 2, gateY + exit.h / 2, 56, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Arch frame
+      ctx.fillStyle = "#253942";
+      ctx.strokeStyle = "#ffd27a";
+      ctx.lineWidth = 3;
+      roundRectPath(ctx, gateX, gateY, exit.w, exit.h, 24);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner portal shimmer
+      const innerGrad = ctx.createLinearGradient(0, gateY + 10, 0, exit.y);
+      innerGrad.addColorStop(0, `rgba(255, 228, 156, ${0.75 * glow})`);
+      innerGrad.addColorStop(1, "rgba(134, 194, 157, 0.55)");
+      ctx.fillStyle = innerGrad;
+      roundRectPath(ctx, gateX + 9, gateY + 10, exit.w - 18, exit.h - 10, 16);
+      ctx.fill();
+
+      // Exit sign pill
+      ctx.fillStyle = "#101c2a";
+      roundRectPath(ctx, gateX + 2, gateY - 26, exit.w - 4, 20, 6);
+      ctx.fill();
+      ctx.strokeStyle = "#ffd27a";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+        ctx.fillStyle = "#ffd27a";
+        ctx.font = "700 11px Verdana, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(exit.label, gateX + exit.w / 2, gateY - 12);
+        ctx.textAlign = "left";
+    }
+
+    _drawEruptionZones(ctx, game) {
+      const er = game.eruption;
+      if (!er || !er.enabled || !er.zones.length) return;
+
+      const phase = er.phase;
+      const rem = er.remaining;
+
+      for (const z of er.zones) {
+        const cx = z.x + z.w / 2;
+
+        // Thermal fissure grate on top of bridge ledge
+        ctx.fillStyle =
+          phase === "eruption"
+            ? "#5a2b28"
+            : phase === "warning"
+            ? "#4a3326"
+            : "#253941";
+        ctx.strokeStyle =
+          phase === "eruption"
+            ? "#e58c55"
+            : phase === "warning"
+            ? "#f0b85f"
+            : phase === "recovery"
+            ? "#9fd8cc"
+            : "#7c9498";
+        ctx.lineWidth = 2;
+        roundRectPath(ctx, z.x + 6, z.baseY - 6, z.w - 12, 8, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        // Fissure vents / slats
+        ctx.strokeStyle =
+          phase === "eruption"
+            ? "#ffd27a"
+            : phase === "warning"
+            ? "#f0b85f"
+            : "#4e676c";
+        ctx.lineWidth = 2;
+        for (let sx = z.x + 16; sx < z.x + z.w - 12; sx += 14) {
+          ctx.beginPath();
+          ctx.moveTo(sx, z.baseY - 4);
+          ctx.lineTo(sx, z.baseY);
+          ctx.stroke();
+        }
+
+        // Visual plume / hazard zone column
+        if (phase === "eruption") {
+          const shimmer = 0.75 + 0.25 * Math.sin(game.time * 16);
+          const grad = ctx.createLinearGradient(0, z.y, 0, z.baseY);
+          grad.addColorStop(0, "rgba(246, 217, 162, 0.18)");
+          grad.addColorStop(0.45, `rgba(240, 168, 86, ${0.65 * shimmer})`);
+          grad.addColorStop(1, `rgba(229, 120, 72, ${0.85 * shimmer})`);
+          ctx.fillStyle = grad;
+          roundRectPath(ctx, z.x + 4, z.y, z.w - 8, z.h, 16);
+          ctx.fill();
+
+          // Inner bright steam jets
+          ctx.fillStyle = "rgba(255, 240, 200, 0.55)";
+          for (let j = 0; j < 3; j++) {
+            const jx = z.x + 22 + j * 30 + Math.sin(game.time * 12 + j) * 4;
+            const jh = z.h * (0.68 + 0.14 * Math.sin(game.time * 14 + j * 2));
+            roundRectPath(ctx, jx, z.baseY - jh, 10, jh - 4, 5);
+            ctx.fill();
+          }
+
+          ctx.strokeStyle = "#e58c55";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
+          roundRectPath(ctx, z.x + 4, z.y, z.w - 8, z.h, 12);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else if (phase === "warning") {
+          const pulse = 0.4 + 0.6 * Math.abs(Math.sin(game.time * 8));
+          ctx.save();
+          ctx.strokeStyle = `rgba(240, 184, 95, ${0.7 * pulse})`;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 6]);
+          roundRectPath(ctx, z.x + 6, z.y + 24, z.w - 12, z.h - 24, 10);
+          ctx.stroke();
+          ctx.restore();
+        } else if (phase === "recovery") {
+          ctx.fillStyle = "rgba(159, 216, 204, 0.12)";
+          roundRectPath(ctx, z.x + 8, z.y + 34, z.w - 16, z.h - 34, 10);
+          ctx.fill();
+        }
+
+        // World pressure clock dial & label above the eruption zone
+        const dialX = cx + (z.dialOffsetX || 0);
+        const dialY = z.y - 24;
+        ctx.fillStyle =
+          phase === "eruption"
+            ? "#2d1a1f"
+            : phase === "warning"
+            ? "#281f28"
+            : "#101c2a";
+        ctx.strokeStyle =
+          phase === "eruption"
+            ? "#e58c55"
+            : phase === "warning"
+            ? "#f0b85f"
+            : phase === "recovery"
+            ? "#9fd8cc"
+            : "#86c29d";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(dialX, dialY, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Sweeping progress arc around clock
+        const frac = er.duration > 0 ? er.elapsed / er.duration : 0;
+        ctx.strokeStyle = "#ffd27a";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(
+          dialX,
+          dialY,
+          13,
+          -Math.PI / 2,
+          -Math.PI / 2 + Math.PI * 2 * frac
+        );
+        ctx.stroke();
+
+        // Shape/letter inside dial so state never relies on color alone
+        ctx.fillStyle = "#fff1d1";
+        ctx.font = "700 10px Verdana, sans-serif";
+        ctx.textAlign = "center";
+        const dialSymbol =
+          phase === "eruption"
+            ? "!"
+            : phase === "warning"
+            ? "▲"
+            : phase === "recovery"
+            ? "~"
+            : "✓";
+        ctx.fillText(dialSymbol, dialX, dialY + 3.5);
+
+        // Phase pill below dial
+        const pillText =
+          phase === "eruption"
+            ? `UNSAFE · ${rem.toFixed(1)}s`
+            : phase === "warning"
+            ? `ERUPT IN ${rem.toFixed(1)}s`
+            : phase === "recovery"
+            ? `RECOVERY · ${rem.toFixed(1)}s`
+            : `CALM · ${rem.toFixed(1)}s`;
+        const pillColor =
+          phase === "eruption"
+            ? "#ff9e74"
+            : phase === "warning"
+            ? "#ffd08a"
+            : phase === "recovery"
+            ? "#a8dcd0"
+            : "#91c6a2";
+
+        ctx.fillStyle = "rgba(16, 28, 42, 0.92)";
+        roundRectPath(ctx, dialX - 60, dialY - 46, 120, 20, 6);
+        ctx.fill();
+        ctx.strokeStyle = pillColor;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        ctx.fillStyle = pillColor;
+        ctx.font = "700 9.5px Verdana, sans-serif";
+        ctx.fillText(pillText, dialX, dialY - 32.5);
+        ctx.textAlign = "left";
+      }
+    }
+
   }
 
   GM.Renderer = Renderer;
