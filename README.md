@@ -32,3 +32,52 @@
 
 ## Level Progression
 
+1. **First Pulse** — *Geothermal Training Basin*
+2. **The Safe Window** — *Observation Crossing*
+3. **Pendulum Range** — *Sequential Cadence Tuning*
+4. **Dash Basics** — *Dual-Battery Propulsion*
+5. **Two Vents** — *Independent Rigs in Sequence*
+6. **Battery Route** — *Resource & Route Choice*
+7. **Pressure Warning** — *Predictable Eruption Cycle*
+8. **Changing Route** — *Two Vents & Route Shift*
+9. **Rhythm Chain** — *Three Vents & Pressure Timing*
+10. **Basin Finale** — *Mastering the Pressure Cycle*
+
+---
+
+## Running Locally
+
+No build step or package installation is required.
+
+### Option 1: Open directly
+Open `index.html` in any modern web browser.
+
+### Option 2: Serve over HTTP
+```bash
+# Using Python 3
+python -m http.server 8080
+
+# Or using Node.js
+npx serve .
+```
+Then visit `http://localhost:8080`.
+
+---
+
+## Project Structure
+
+```text
+.
+├── index.html                        # Entry page and canvas shell
+├── styles.css                        # Layout and responsive canvas styling
+├── geyser-metronome-concept.svg      # Visual concept diagram
+├── GEYSER_METRONOME_BUILD_REPORT.md  # Design & implementation summary
+└── src/
+    ├── main.js                       # Bootstrapping and requestAnimationFrame loop
+    ├── game.js                       # Core game state, level flow, and mechanics
+    ├── levels.js                     # Definitions for all 10 levels
+    ├── physics.js                    # Movement, collision, and platform physics
+    ├── input.js                      # Keyboard and pointer/drag input manager
+    ├── render.js                     # Canvas rendering, HUD, and effects
+    └── audio.js                      # Procedural Web Audio sound engine
+```
