@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-labelledby="title desc">
+  <title id="title">Geyser Metronome gameplay concept</title>
+  <desc id="desc">A 2D platform game scene in a geothermal basin, with a player crossing rhythmic steam platforms, a vent tuning control, dual dash batteries, and an eruption warning.</desc>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101e31"/><stop offset="1" stop-color="#295064"/></linearGradient>
+    <linearGradient id="lava" x2="0" y2="1"><stop stop-color="#f2a34c"/><stop offset="1" stop-color="#a74431"/></linearGradient>
+    <linearGradient id="steam" x2="0" y2="1"><stop stop-color="#fff4da" stop-opacity=".88"/><stop offset="1" stop-color="#b8d7d0" stop-opacity=".12"/></linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.5" fill="#e4bd83" opacity=".1"/></pattern>
+  </defs>
+  <rect width="1200" height="675" fill="url(#sky)"/>
+  <rect width="1200" height="675" fill="url(#dots)"/>
+  <!-- distant geothermal cliffs -->
+  <path d="M0 376 95 319 150 342 253 254 320 293 407 220 479 311 551 270 622 333 711 238 785 296 884 219 955 286 1041 232 1200 324v224H0Z" fill="#203d4b"/>
+  <path d="M0 438 134 381 225 413 331 349 441 405 534 341 652 411 754 354 845 412 950 350 1066 407 1200 352v194H0Z" fill="#172f40"/>
+  <g fill="#ed9853" opacity=".45"><path d="m251 263 9 31-16 19 18 11-8 25-21-20 7-25-17-14Z"/><path d="m871 228 12 37-20 20 21 14-8 25-24-25 9-24-18-18Z"/></g>
+  <!-- basin -->
+  <path d="M0 514q108-25 213 7t211-1q106-32 202 0t203 4q97-35 188-7t183 1v157H0Z" fill="#162432"/>
+  <path d="M0 579q110-23 211 2t206-2q103-27 208 0t198 0q101-28 188-5t189 0v101H0Z" fill="url(#lava)" opacity=".9"/>
+  <path d="M0 594q120-22 225 4t207-1q119-27 222 0t198 1q106-29 198-2t150 2" fill="none" stroke="#ffd27a" stroke-width="5" opacity=".72"/>
+  <g fill="#ffd27a" opacity=".65"><ellipse cx="157" cy="625" rx="33" ry="7"/><ellipse cx="490" cy="642" rx="48" ry="8"/><ellipse cx="928" cy="622" rx="38" ry="7"/></g>
+  <!-- stable ground -->
+  <path d="M0 447h217v38q0 13-15 13H15Q0 498 0 485Z" fill="#49645e"/><path d="M0 447h217v9H0Z" fill="#9dbb91"/>
+  <path d="M968 442h232v47q0 12-14 12H982q-14 0-14-12Z" fill="#49645e"/><path d="M968 442h232v9H968Z" fill="#9dbb91"/>
+  <!-- vent rig left -->
+  <g transform="translate(105 393)">
+    <rect x="0" y="0" width="38" height="55" rx="5" fill="#364c50" stroke="#b7a27a" stroke-width="3"/>
+    <path d="M10 2V-14h18V2" fill="#63766c" stroke="#d2be91" stroke-width="3"/>
+    <circle cx="19" cy="20" r="13" fill="#24343a" stroke="#d2be91" stroke-width="3"/>
+    <path d="M19 20 27 11" stroke="#ffd27a" stroke-width="3" stroke-linecap="round"/>
+    <path d="M19 31v16" stroke="#d2be91" stroke-width="3"/>
+  </g>
+  <!-- moving platforms -->
+  <g>
+    <path d="M320 420h154v18H320Z" fill="#688477" stroke="#bdd09b" stroke-width="3"/><path d="M326 420v-11m22 11v-11m22 11v-11m22 11v-11m22 11v-11m22 11v-11m22 11v-11" stroke="#d1bf91" stroke-width="4"/>
+    <path d="M558 354h146v18H558Z" fill="#688477" stroke="#bdd09b" stroke-width="3"/><path d="M566 354v-11m22 11v-11m22 11v-11m22 11v-11m22 11v-11m22 11v-11" stroke="#d1bf91" stroke-width="4"/>
+    <path d="M780 394h148v18H780Z" fill="#688477" stroke="#bdd09b" stroke-width="3"/><path d="M786 394v-11m23 11v-11m23 11v-11m23 11v-11m23 11v-11m23 11v-11" stroke="#d1bf91" stroke-width="4"/>
+  </g>
+  <!-- steam pulses -->
+  <g fill="url(#steam)">
+    <path d="M367 408q-21-34 2-64t-1-55q36 30 14 62t-1 57Z"/><path d="M405 408q-16-27 4-48t0-38q28 23 10 48t-2 38Z"/>
+    <path d="M604 342q-21-34 2-64t-1-55q36 30 14 62t-1 57Z"/><path d="M644 342q-16-27 4-48t0-38q28 23 10 48t-2 38Z"/>
+    <path d="M825 382q-20-32 2-60t-1-50q33 27 13 55t-1 55Z"/>
+  </g>
+  <!-- player mid-jump -->
+  <g transform="translate(510 325)">
+    <ellipse cx="0" cy="54" rx="24" ry="7" fill="#101923" opacity=".42"/>
+    <path d="M-16 31q-12 2-17 17l18 3 12-12Z" fill="#d57954"/><path d="M6 34q12 0 20 12l-17 9-11-12Z" fill="#d57954"/>
+    <path d="M-20 4q0-18 20-18t20 18v27q0 11-20 11t-20-11Z" fill="#e9b56d" stroke="#332d32" stroke-width="4"/>
+    <path d="M-19 3q0-20 19-20T19 3v5H-19Z" fill="#314451" stroke="#332d32" stroke-width="4"/>
+    <rect x="-16" y="8" width="32" height="18" rx="8" fill="#f0c781"/>
+    <circle cx="-7" cy="16" r="2.4" fill="#24313a"/><circle cx="7" cy="16" r="2.4" fill="#24313a"/>
+    <path d="M-5 23q5 4 10 0" fill="none" stroke="#754e47" stroke-width="2" stroke-linecap="round"/>
+    <path d="M-14 41 5 42l-6 16-22-3Z" fill="#355c67" stroke="#222b33" stroke-width="3"/>
+    <path d="M-14 46 5 47M-17 52 2 54" stroke="#93c5b1" stroke-width="3" opacity=".7"/>
+    <path d="M-16 12-33 22m48-10 13-7" stroke="#332d32" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <!-- active eruption plume, warning on right -->
+  <g opacity=".72" fill="#f6d9a2">
+    <path d="M1025 441q-32-43 2-75t-7-68q51 42 19 77t0 66Z"/>
+    <path d="M1070 441q-25-36 3-60t-3-47q40 32 15 62t0 45Z"/>
+  </g>
+  <g transform="translate(1104 351)"><circle r="36" fill="#211f2b" stroke="#e58c55" stroke-width="4"/><path d="M0-21V0l15 10" fill="none" stroke="#ffd27a" stroke-width="5" stroke-linecap="round"/><path d="M-4-27h8" stroke="#ffd27a" stroke-width="4"/></g>
+  <!-- title and HUD -->
+  <text x="36" y="51" fill="#fff1d1" font-family="Verdana, sans-serif" font-size="25" font-weight="700" letter-spacing="2">GEYSER METRONOME</text>
+  <text x="37" y="78" fill="#b7c9bd" font-family="Verdana, sans-serif" font-size="13" letter-spacing="2">PRESSURE BASIN · LEVEL 02</text>
+  <g transform="translate(788 26)">
+    <rect width="374" height="81" rx="8" fill="#101c2a" opacity=".93" stroke="#687b75" stroke-width="2"/>
+    <text x="18" y="24" fill="#d6ddc5" font-family="Verdana, sans-serif" font-size="12" letter-spacing="1">DASH BATTERIES</text>
+    <rect x="18" y="36" width="144" height="16" rx="4" fill="#263b44"/><rect x="18" y="36" width="111" height="16" rx="4" fill="#86c29d"/>
+    <rect x="176" y="36" width="144" height="16" rx="4" fill="#263b44"/><rect x="176" y="36" width="76" height="16" rx="4" fill="#86c29d"/>
+    <text x="18" y="70" fill="#a9c5ae" font-family="Verdana, sans-serif" font-size="12">CELL 1</text><text x="176" y="70" fill="#a9c5ae" font-family="Verdana, sans-serif" font-size="12">CELL 2</text>
+    <text x="333" y="49" fill="#f1c674" font-family="Verdana, sans-serif" font-size="15" font-weight="700">68%</text>
+  </g>
+  <!-- cadence panel -->
+  <g transform="translate(34 527)">
+    <rect width="398" height="112" rx="9" fill="#101c2a" opacity=".94" stroke="#687b75" stroke-width="2"/>
+    <text x="19" y="27" fill="#d6ddc5" font-family="Verdana, sans-serif" font-size="12" letter-spacing="1">VENT 01 · CADENCE MATCHED</text>
+    <text x="19" y="58" fill="#fff0cf" font-family="Verdana, sans-serif" font-size="16">Target</text><text x="90" y="58" fill="#f1c674" font-family="Verdana, sans-serif" font-size="16" font-weight="700">1.8s</text>
+    <text x="164" y="58" fill="#fff0cf" font-family="Verdana, sans-serif" font-size="16">Current</text><text x="250" y="58" fill="#91c6a2" font-family="Verdana, sans-serif" font-size="16" font-weight="700">1.8s</text>
+    <path d="M19 80h354" stroke="#3a5159" stroke-width="5" stroke-linecap="round"/><path d="M19 80h177" stroke="#a5c59b" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="196" cy="80" r="9" fill="#f6d27d" stroke="#fff0cf" stroke-width="2"/>
+    <text x="19" y="101" fill="#a9c5ae" font-family="Verdana, sans-serif" font-size="11">SLIDE WEIGHT: DRAG OR USE ↑ / ↓</text>
+  </g>
+  <!-- pressure warning card -->
+  <g transform="translate(818 548)">
+    <rect width="344" height="78" rx="8" fill="#281f28" opacity=".96" stroke="#d37a4e" stroke-width="2"/>
+    <path d="M22 23 32 43H12Z" fill="#f0b85f"/><path d="M22 29v7m0 3v1" stroke="#38292b" stroke-width="2.5" stroke-linecap="round"/>
+    <text x="48" y="29" fill="#ffd08a" font-family="Verdana, sans-serif" font-size="13" font-weight="700" letter-spacing="1">ERUPTION IN 4s</text>
+    <text x="48" y="53" fill="#dfc4aa" font-family="Verdana, sans-serif" font-size="12">Right route will be blocked</text>
+    <rect x="48" y="62" width="268" height="5" rx="2.5" fill="#563a3a"/><rect x="48" y="62" width="202" height="5" rx="2.5" fill="#ed9853"/>
+  </g>
+  <!-- subtle objective hint -->
+  <g transform="translate(486 115)"><rect width="249" height="35" rx="17" fill="#101c2a" opacity=".8"/><text x="124" y="23" text-anchor="middle" fill="#e7dfc7" font-family="Verdana, sans-serif" font-size="12">CROSS THE BASIN · REACH THE EXIT</text></g>
+  <rect x="3" y="3" width="1194" height="669" rx="4" fill="none" stroke="#b9a67e" stroke-opacity=".4" stroke-width="4"/>
+</svg>
