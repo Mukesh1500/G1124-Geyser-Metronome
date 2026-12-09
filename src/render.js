@@ -1741,6 +1741,218 @@
       );
     }
 
+    _drawWonOverlay(ctx, game) {
+      this._drawOverlayBackdrop(ctx);
+
+      const lvl = game.level;
+      const isFinal = Boolean(lvl.isFinal);
+      const hasNext = game.levelIndex + 1 < GM.LEVELS.length;
+      const boxW = isFinal ? 580 : 520;
+      const boxH = isFinal ? 276 : 254;
+      const bx = (this.width - boxW) / 2;
+      const by = (this.height - boxH) / 2;
+      const vent = game.vents[0];
+
+      ctx.fillStyle = "rgba(16, 28, 42, 0.97)";
+      roundRectPath(ctx, bx, by, boxW, boxH, 14);
+      ctx.fill();
+      ctx.strokeStyle = isFinal ? "#ffd27a" : "#86c29d";
+      ctx.lineWidth = isFinal ? 3 : 2.5;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = isFinal ? "#ffd27a" : "#91c6a2";
+      ctx.font = "700 12px Verdana, sans-serif";
+      ctx.fillText(
+        isFinal
+          ? `ALL ${GM.LEVELS.length} LEVELS COMPLETE · VICTORY`
+          : `LEVEL ${lvl.id} COMPLETE`,
+        this.width / 2,
+        by + 42
+      );
+
+      ctx.fillStyle = "#fff1d1";
+      ctx.font = "700 26px Verdana, sans-serif";
+      ctx.fillText(
+        isFinal ? "Geyser Metronome Complete!" : `${lvl.title} Cleared!`,
+        this.width / 2,
+        by + 78
+      );
+
+      ctx.fillStyle = "#d6ddc5";
+      ctx.font = "400 13px Verdana, sans-serif";
+      const tunedStatus =
+        game.vents.length > 1
+          ? `${game.vents.filter((v) => v.matched).length}/${game.vents.length} matched (${game.vents.map((v) => `${v.targetCadence.toFixed(1)}s`).join(" & ")})`
+          : vent && vent.targets && vent.targets.length > 1
+          ? vent.matched
+            ? `Matched (${vent.targets.map((t) => `${t.toFixed(1)}s`).join(" & ")})`
+            : `Targets ${vent.targets.map((t) => `${t.toFixed(1)}s`).join(" & ")}`
+          : vent && vent.matched
+          ? `Matched (${vent.targetCadence.toFixed(1)}s steady rhythm)`
+          : "Crossed untuned";
+      const ventSummaryLabel =
+        game.vents.length > 1 ? "Vents" : vent ? vent.label : "Vent";
+      ctx.fillText(
+        `Time: ${game.levelTime.toFixed(1)}s   ·   ${ventSummaryLabel}: ${tunedStatus}`,
+        this.width / 2,
+        by + 120
+      );
+      ctx.fillText(
+        lvl.completeSummary ||
+          "You matched the rhythm and crossed safely to the exit.",
+        this.width / 2,
+        by + 146
+      );
+      if (isFinal) {
+        ctx.fillStyle = "#a9c5ae";
+        ctx.font = "600 12px Verdana, sans-serif";
+        ctx.fillText(
+          "Thank you for playing all 10 geothermal basins!",
+          this.width / 2,
+          by + 174
+        );
+      }
+      ctx.textAlign = "left";
+
+      if (isFinal) {
+        this._drawPrimaryButton(
+          ctx,
+          game,
+          "replay-all",
+          this.width / 2 - 245,
+          by + 204,
+          178,
+          42,
+          "Play from Level 1",
+          "#ffd27a"
+        );
+        this._drawHudButton(
+          ctx,
+          game,
+          "replay",
+          this.width / 2 - 53,
+          by + 204,
+          154,
+          42,
+          "Replay L10 (R)",
+          "#1b2d3c",
+          "#86c29d"
+        );
+        this._drawHudButton(
+          ctx,
+          game,
+          "title",
+          this.width / 2 + 115,
+          by + 204,
+          130,
+          42,
+          "Level Select",
+          "#1b2d3c",
+          "#b7a27a"
+        );
+        return;
+      }
+
+      const continueLabel = hasNext
+        ? `Next: Level ${GM.LEVELS[game.levelIndex + 1].id} →`
+        : "Continue →";
+
+      this._drawPrimaryButton(
+        ctx,
+        game,
+        "continue",
+        this.width / 2 - 165,
+        by + 182,
+        175,
+        42,
+        continueLabel,
+        "#86c29d"
+      );
+
+      this._drawHudButton(
+        ctx,
+        game,
+        "replay",
+        this.width / 2 + 25,
+        by + 182,
+        140,
+        42,
+        "Replay (R)",
+        "#1b2d3c",
+        "#b7a27a"
+      );
+    }
+
+    _drawRoadmapOverlay(ctx, game) {
+      this._drawOverlayBackdrop(ctx);
+
+      const lvl = game.level;
+      const nextNum = GM.LEVELS.length + 1;
+      const boxW = 540;
+      const boxH = 250;
+      const bx = (this.width - boxW) / 2;
+      const by = (this.height - boxH) / 2;
+
+      ctx.fillStyle = "rgba(16, 28, 42, 0.96)";
+      roundRectPath(ctx, bx, by, boxW, boxH, 14);
+      ctx.fill();
+      ctx.strokeStyle = "#ffd27a";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#ffd27a";
+      ctx.font = "700 12px Verdana, sans-serif";
+      ctx.fillText(`${lvl.title.toUpperCase()} MASTERED`, this.width / 2, by + 42);
+
+      ctx.fillStyle = "#fff1d1";
+      ctx.font = "700 24px Verdana, sans-serif";
+      ctx.fillText("Ready for Future Levels", this.width / 2, by + 78);
+
+      ctx.fillStyle = "#d6ddc5";
+      ctx.font = "400 13px Verdana, sans-serif";
+      const clearedText =
+        GM.LEVELS.length === 1
+          ? "Level 1 is complete!"
+          : `Levels 1–${GM.LEVELS.length} are complete!`;
+      ctx.fillText(
+        `${clearedText} Additional levels (${nextNum}–10) can be added directly`,
+        this.width / 2,
+        by + 118
+      );
+      ctx.fillText(
+        "into src/levels.js without changing the core game loop or physics.",
+        this.width / 2,
+        by + 140
+      );
+      ctx.textAlign = "left";
+
+      this._drawPrimaryButton(
+        ctx,
+        game,
+        "replay",
+        this.width / 2 - 170,
+        by + 178,
+        170,
+        42,
+        `Replay Level ${lvl.id}`,
+        "#86c29d"
+      );
+
+      this._drawHudButton(
+        ctx,
+        game,
+        "title",
+        this.width / 2 + 15,
+        by + 178,
+        155,
+        42,
+        "Level Select",
+        "#1b2d3c",
+        "#b7a27a"
+      );
+    }
   }
 
   GM.Renderer = Renderer;
